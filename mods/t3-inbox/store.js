@@ -7,7 +7,7 @@ export const KEY = {
   homeShown: "t3.homeShown",
   settings: "t3.settings", pins: "t3.pins", notice: "t3.notice", focus: "t3.focus", spaceIcons: "t3.spaceIcons", agentOrder: "t3.agentOrder", panels: "t3.panels", projects: "t3.projects",
   home: "t3-tabs.home", unsettled: "t3-tabs.unsettled", compact: "t3-tabs.compact", recent: "t3-tabs.recent",
-  inboxRows: "t3-inbox.rows", agentsRows: "t3-agents.rows", actions: "t3-actions.actions", openTarget: "t3.openTarget", detailsItems: "t3-actions.detailsItems",
+  inboxRows: "t3-inbox.rows", agentsRows: "t3-agents.rows", actions: "t3-actions.actions", openTarget: "t3.openTarget", openTargetRemote: "t3.openTargetRemote", detailsItems: "t3-actions.detailsItems",
   markdown: "t3-files.markdown",
 };
 

@@ -18,9 +18,10 @@ function newBorn(space = activeSpaceId()) {
   return (globalThis.t3LastBorn = Math.max(Date.now(), globalThis.t3LastBorn, maxTab) + 1);
 }
 
-/** `space`'s tabs and the active one; Review's only where the extra is installed. */
+/** `space`'s tabs and the active one; Review and Changes only where present in panel-body. */
 export function surfacesFor(space = activeSpaceId(), slots = panelSlots()) {
-  const kept = shared(KEY.panels)?.[space], tabs = (kept?.tabs ?? []).filter(t => t.id !== "review" || slots.includes("review"));
+  const kept = shared(KEY.panels)?.[space];
+  const tabs = (kept?.tabs ?? []).filter(t => (t.id !== "review" || slots.includes("review")) && (t.id !== "changes" || slots.includes("changes")));
   return { tabs, active: tabs.some(t => t.id === kept?.active) ? kept.active : tabs[0]?.id ?? null };
 }
 
@@ -61,7 +62,7 @@ function sizeWindowEnd(open, space, force = false) {
   if (force || end.size?.px !== px) run("layout.resize", { id: "window-end", px });
 }
 
-const slot = (active) => active === "review" ? "review" : active ? "files" : "panel-empty";
+const slot = (active) => active === "review" ? "review" : active === "changes" ? "changes" : active ? "files" : "panel-empty";
 
 // The active space's record, only its fields: what an older build kept beside them goes at the first write.
 function save(want) {

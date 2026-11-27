@@ -9,10 +9,10 @@ import { menuKeys, scrollList, propsLit } from "./list.js";
 import { menuRow, menuRule, MENU_ROW } from "./menu-row.js";
 import { hoverRow, subLeft } from "./submenu.js";
 import { openPopup, openBeside, closeSub, subGone, closeChain, closeTops, menuClosed } from "./popup-menu.js";
-import { targetsMenu, awaitTargets, openTarget, targetIcon } from "./open-in.js";
+import { targetsMenu, awaitTargets, openTarget, targetIcon, defaultTarget, supportsOpenIn, targetLabel } from "./open-in.js";
 import { pierreFileIcon } from "./pierre-icons.js";
 import { KEY, closedKey } from "./store.js";
-import { LIST, join, parseListing } from "./file-listing.js";
+import { LIST, join, parseListing, listDirectory } from "./file-listing.js";
 
 const menuMod = () => props()?.menuMod ?? "t3-files";
 const menuIcons = () => `mods/${menuMod()}`; // each mod draws only its own icons/
@@ -31,14 +31,17 @@ const sourceOkay = (s, check = null) => {
   return Boolean(sp && sp.id === s.space && sp.tabs.some(t => t.active && t.id === s.tab) && (!check || check(s, sp)));
 };
 
-/** A tree row's items: a remote one can't be opened or revealed here; `agent` is the tab's last active terminal. */
+/** A tree row's items: local opens in Explorer/Finder or editors; remote opens in Remote-SSH editors if installed. */
 /** @param {{ remote?: boolean, platform?: string, agent?: any, editors?: string[], deleted?: boolean }} o */
 export function rowItems({ remote = false, platform, agent = null, editors = [], deleted = false }) {
-  const mac = platform === "macos" && !remote;
+  const localSupported = !remote && supportsOpenIn(platform);
+  const canOpen = localSupported || (remote && supportsOpenIn(platform) && editors.length > 0);
+  const canReveal = !remote && (platform === "macos" || platform === "windows");
+  const revealLabel = platform === "windows" ? "Reveal in Explorer" : "Reveal in Finder";
   return [
-    mac && { id: "open", label: "Open", icon: "external-link" },
-    mac && { id: "reveal", label: "Reveal in Finder", icon: "folder-open" },
-    mac && editors.length > 0 && { id: "open-with", label: "Open with", icon: "external-link", sub: "editors" },
+    canOpen && { id: "open", label: remote ? "Open (SSH)" : "Open", icon: "external-link" },
+    canReveal && { id: "reveal", label: revealLabel, icon: "folder-open" },
+    canOpen && editors.length > 0 && { id: "open-with", label: remote ? "Open with (SSH)" : "Open with", icon: "external-link", sub: "editors" },
     { id: "copy-path", label: "Copy path", icon: "copy" },
     { id: "mention", label: "Insert into agent terminal", icon: "at-sign", disabled: !agent, hint: agent ? "" : "No active terminal in this tab" },
   ].filter(it => it && (!deleted || it.id === "copy-path"));
@@ -68,10 +71,13 @@ export function mention(path, address, cx) {
   });
 }
 
-/** Opens `rel` in app `name`, here only, once more checking the menu's space still shows; the app that opened is the next default. */
+/** Opens `rel` in app `name` (locally or via Remote-SSH when `source.on` is set); the app that opened becomes the next default. */
 export function launch(source, rel, name, check = null) {
-  if (source.on || window()?.platform !== "macos") return;
-  openTarget(name, join(source.root, rel), () => sourceOkay(source, check)).then(actual => { if (actual) setShared(KEY.openTarget, actual); })
+  if (!supportsOpenIn()) return;
+  const remote = Boolean(source.on);
+  const fullPath = rel ? join(source.root, rel) : source.root;
+  openTarget(name, fullPath, () => sourceOkay(source, check), { machine: source.on ?? null })
+    .then(actual => { if (actual) setShared(remote ? KEY.openTargetRemote : KEY.openTarget, actual); })
     .catch(e => notify({ title: "Couldn't open this file", body: String(e), level: "error" }));
 }
 
@@ -100,9 +106,9 @@ function readFolder(view, cx) {
   if (checking()) return;
   cx.spawn(async (cx) => {
     if (!sourceOkay(p.source, view.check)) { closeOverlay(p.overlay); return; }
-    const r = await exec("sh", ["-c", LIST, "files", join(p.source.root, dir)], { on: p.source.on }).catch(() => null);
+    const r = await listDirectory(exec, join(p.source.root, dir), p.source.on, window()?.platform);
     if (view.dir !== dir || !sourceOkay(p.source, view.check)) return;
-    view.entries = r?.code === 0 ? parseListing(r.stdout) : "failed";
+    view.entries = r?.code === 0 ? r.entries : "failed";
     cx.notify();
   });
 }
@@ -131,15 +137,17 @@ export function closeMenu(view) {
 // What a menu lists: { id, label, icon?|glyph?, sub?, disabled?, hint?, checked?, keepOpen?, run?(cx) }.
 function items(view) {
   const p = props(), t = theme(), s = p.source, ICONS = menuIcons();
-  if (p.files === "editors") return p.editors.map(name => ({ id: `editor:${name}`, label: name, glyph: targetIcon(ICONS, name, t), run: () => launch(s, p.path, name, view.check) }));
+  if (p.files === "editors") return p.editors.map(name => ({ id: `editor:${name}`, label: targetLabel(name, Boolean(s.on)), glyph: targetIcon(ICONS, name, t), run: () => launch(s, p.path, name, view.check) }));
   if (p.files === "row") return rowItems({ remote: Boolean(s.on), platform: window()?.platform, agent: p.agent, editors: p.editors, deleted: p.deleted }).map(it => ({ ...it, run: (cx) => {
-    if (it.id === "open") launch(s, p.path, shared(KEY.openTarget) ?? "Finder", view.check);
-    else if (it.id === "reveal") exec("open", ["-R", "--", join(s.root, p.path)]).then(r => { if (r.code !== 0) throw new Error(r.stderr); }).catch(e => notify({ title: "Couldn't reveal in Finder", body: String(e), level: "error" }));
+    const remote = Boolean(s.on);
+    if (it.id === "open") launch(s, p.path, shared(remote ? KEY.openTargetRemote : KEY.openTarget) ?? (remote ? p.editors?.[0] ?? "Visual Studio Code" : defaultTarget()), view.check);
+    else if (it.id === "reveal") openTarget(defaultTarget(), join(s.root, p.path), () => sourceOkay(s, view.check), { reveal: true })
+      .catch(e => notify({ title: window()?.platform === "windows" ? "Couldn't reveal in Explorer" : "Couldn't reveal in Finder", body: String(e), level: "error" }));
     else if (it.id === "copy-path") cx.write_to_clipboard(p.path);
     else if (it.id === "mention" && p.agent) mention(p.path, p.agent.terminal, cx);
   } }));
   // A breadcrumb's folder, as T3's: Back to the folder above, then its entries; a folder shows in this menu, a file opens in Files.
-  const up = backDir(view), name = (dir) => dir.slice(dir.lastIndexOf("/") + 1) || s.root.replace(/\/$/, "").split("/").pop() || s.root;
+  const up = backDir(view), name = (dir) => dir.slice(dir.lastIndexOf("/") + 1) || s.root.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || s.root;
   const back = up === null ? [] : [{ id: "..", label: `Back to ${name(up)}`, icon: "arrow-left", into: up }];
   if (view.entries === "failed") return [...back, { id: "retry", label: "Retry loading folder", icon: "refresh-cw", keepOpen: true, run: (cx) => readFolder(view, cx) }];
   if (!view.entries) return [...back, { id: "loading", label: "Loading folder…", disabled: true }];
@@ -171,7 +179,13 @@ function choose(view, i, cx, lit = false) {
 
 export function menuView(view) {
   const p = props(), t = theme(), ICONS = menuIcons();
-  if (p.files === "open-in") return targetsMenu(view, ICONS, p.targets ?? [], p.reason, (name) => { if (sourceOkay(p.source, view.check)) setShared(KEY.openTarget, name); closeOverlay(p.overlay); });
+  if (p.files === "open-in") {
+    const remote = Boolean(p.source?.on);
+    return targetsMenu(view, ICONS, p.targets ?? [], p.reason, (name) => {
+      if (sourceOkay(p.source, view.check)) setShared(remote ? KEY.openTargetRemote : KEY.openTarget, name);
+      closeOverlay(p.overlay);
+    }, remote);
+  }
   // Its submenu closed itself (← or Esc in it, a click beside it): the keyboard comes back here.
   subGone(view, closedKey(menuMod(), "submenu"));
   const list = items(view), o = list[0]?.id === ".." ? 1 : 0;

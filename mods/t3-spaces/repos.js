@@ -2,7 +2,7 @@ import { placeOf } from "./project.js";
 
 // Where a space is now. `ps`: panes(), read once by the caller (each read copies every pane).
 const where = (s, ps) => JSON.stringify([s.machine ?? null, placeOf(s, ps)]);
-const base = (path) => path.replace(/\/+$/, "").split("/").pop();
+const base = (path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop();
 // Changes made outside Herdr (an editor's save, a commit in another app): looked
 // for this often, in repos the list shows, while the window is in front.
 const FALLBACK = 60000;

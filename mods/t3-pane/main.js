@@ -26,7 +26,8 @@ const kidName = (k) => k.name || k.template || k.program?.name || k.address;
 function folder(cwd) {
   if (!cwd) return "";
   const h = home();
-  return cwd === h ? "~" : cwd.startsWith(h + "/") ? "~" + cwd.slice(h.length) : cwd;
+  if (!h) return cwd;
+  return cwd === h ? "~" : (cwd.startsWith(h + "/") || cwd.startsWith(h + "\\")) ? "~" + cwd.slice(h.length) : cwd;
 }
 
 

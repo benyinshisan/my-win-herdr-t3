@@ -1109,5 +1109,112 @@ delete state["t3-tabs.compact"];
 
   Object.assign(env, was);
 }
+{
+  // Windows Details: distinguishes Local (hostname + Explorer/VS Code/Cursor) vs Remote (server icon + Remote badge + SSH editors only, separate saved target).
+  const was = { window: env.window, spaces: env.spaces, panes: env.panes, exec: env.exec, hc: env.hc };
+  const savedLocal = state["t3.openTarget"], savedRemote = state["t3.openTargetRemote"];
+  delete state["t3.openTarget"];
+  delete state["t3.openTargetRemote"];
+  const execCalls = [];
+  env.window = () => ({ platform: "windows" });
+  env.hc = async (args) => {
+    if (args[0] === "machine" && args[1] === "ls") {
+      return { code: 0, stdout: JSON.stringify({ machines: [{ name: "10.126.126.1", target: "cgzzzz@10.126.126.1", state: "connected" }] }), stderr: "" };
+    }
+    return { code: 1, stdout: "", stderr: "" };
+  };
+  env.exec = async (command, args, opts) => {
+    execCalls.push([command, args, opts]);
+    if (command === "hostname") return { code: 0, stdout: "CGZZZZ\r\n", stderr: "" };
+    if (command === "where.exe") {
+      if (args[0] === "code.cmd") return { code: 0, stdout: "C:\\VSCode\\bin\\code.cmd\r\n", stderr: "" };
+      if (args[0] === "cursor.cmd") return { code: 0, stdout: "C:\\Cursor\\bin\\cursor.cmd\r\n", stderr: "" };
+      return { code: 1, stdout: "", stderr: "" };
+    }
+    if (command === "explorer.exe") return { code: 1, stdout: "", stderr: "" };
+    return { code: 0, stdout: "", stderr: "" };
+  };
+
+  // A) Windows Local space
+  env.spaces = () => [{ id: "s-win", active: true, machine: null, folder: "C:\\Users\\shenk", tabs: [{ id: "t-win", active: true }] }];
+  env.panes = () => [{ pane: "p-win", terminal: "t1", tab: "t-win", cwd: "C:\\Users\\shenk\\repo" }];
+  jobs.length = 0; overlays.length = 0;
+  const localDet = load({ actions: "details", overlay: "det-win-local", source: { space: "s-win", tab: "t-win", pane: "p-win", terminal: "t1", machine: null, folder: "C:\\Users\\shenk\\repo" } });
+  await Promise.all(jobs.splice(0).map((j) => j(cx)));
+  const localTree = localDet.render();
+  assert.ok(strings(find(localTree, "details-context")).includes("CGZZZZ"), "Windows local machine row shows hostname");
+  assert.ok(strings(find(localTree, "details-machine-kind")).includes("Local"), "local machine shows Local badge");
+  assert.equal(find(localTree, "details-machine-icon").items[0].source, "mods/t3-actions/icons/laptop.svg");
+  assert.ok(strings(find(localTree, "details-finder")).includes("Open in Explorer"), "Windows local defaults to Explorer");
+  fire(find(localTree, "details-open-more"), "on_click", {}, cx);
+  const localMenuSpec = overlays.pop();
+  assert.deepEqual(plain(localMenuSpec.props.targets), ["Explorer", "Visual Studio Code", "Cursor"]);
+  const localPicker = load({ ...localMenuSpec.props, overlay: "pick-local" });
+  localPicker.testScope.t3OpenInTargets = localDet.testScope.t3OpenInTargets;
+  fire(find(localPicker.render(), "open-in-1"), "on_click", {}, cx);
+  assert.equal(state["t3.openTarget"], "Visual Studio Code", "picking VS Code locally persists t3.openTarget");
+  assert.ok(strings(find(localDet.render(), "details-finder")).includes("Open in Visual Studio Code"));
+  execCalls.length = 0;
+  fire(find(localDet.render(), "details-finder"), "on_click", {}, cx);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(plain(execCalls.at(-1)), ["cmd.exe", ["/d", "/c", "code.cmd", "C:\\Users\\shenk\\repo"], null], "local VS Code opens Windows folder locally");
+
+  // B) Windows Remote space (10.126.126.1)
+  env.spaces = () => [{ id: "s-rem", active: true, machine: "10.126.126.1", folder: "", tabs: [{ id: "t-rem", active: true }] }];
+  env.panes = () => [{ pane: "p-rem", terminal: "10.126.126.1/t19", tab: "t-rem", cwd: "/mnt/kuorong/workplace/app" }];
+  jobs.length = 0; overlays.length = 0;
+  const remDet = load({ actions: "details", overlay: "det-win-rem", source: { space: "s-rem", tab: "t-rem", pane: "p-rem", terminal: "10.126.126.1/t19", machine: "10.126.126.1", folder: "/mnt/kuorong/workplace/app" } });
+  await Promise.all(jobs.splice(0).map((j) => j(cx)));
+  const remTree = remDet.render();
+  assert.ok(strings(find(remTree, "details-context")).includes("10.126.126.1"), "remote machine row shows machine name");
+  assert.ok(strings(find(remTree, "details-machine-kind")).includes("Remote"), "remote machine shows Remote badge");
+  assert.equal(find(remTree, "details-machine-icon").items[0].source, "mods/t3-actions/icons/server.svg");
+  assert.ok(strings(find(remTree, "details-finder")).includes("Open in VS Code (SSH)"), "remote defaults to VS Code (SSH), never Explorer");
+  fire(find(remTree, "details-open-more"), "on_click", {}, cx);
+  const remMenuSpec = overlays.pop();
+  assert.deepEqual(plain(remMenuSpec.props.targets), ["Visual Studio Code", "Cursor"], "remote dropdown excludes Explorer");
+  const remPicker = load({ ...remMenuSpec.props, overlay: "pick-rem" });
+  remPicker.testScope.t3OpenInTargets = remDet.testScope.t3OpenInTargets;
+  assert.equal(find(remPicker.render(), "open-in-0").style.accessibility_label, "Open in VS Code (SSH)");
+  assert.equal(find(remPicker.render(), "open-in-1").style.accessibility_label, "Open in Cursor (SSH)");
+  fire(find(remPicker.render(), "open-in-1"), "on_click", {}, cx);
+  assert.equal(state["t3.openTargetRemote"], "Cursor", "picking Cursor remotely saves t3.openTargetRemote");
+  assert.equal(state["t3.openTarget"], "Visual Studio Code", "remote choice does not overwrite local t3.openTarget");
+  execCalls.length = 0;
+  fire(find(remDet.render(), "details-finder"), "on_click", {}, cx);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(
+    plain(execCalls.at(-1)),
+    ["cmd.exe", ["/d", "/c", "cursor.cmd", "--remote", "ssh-remote+cgzzzz@10.126.126.1", "/mnt/kuorong/workplace/app"], null],
+    "remote Cursor launches locally with --remote ssh-remote+<target> <remotePath>"
+  );
+
+  // C) Remote when no SSH editor is installed -> Open in locked with clear reason
+  env.exec = async (command) => ({ code: command === "where.exe" ? 1 : 0, stdout: "", stderr: "" });
+  jobs.length = 0;
+  const noSshDet = load({ actions: "details", overlay: "det-win-nossh", source: { space: "s-rem", tab: "t-rem", pane: "p-rem", terminal: "10.126.126.1/t19", machine: "10.126.126.1", folder: "/mnt/kuorong/workplace/app" } });
+  await Promise.all(jobs.splice(0).map((j) => j(cx)));
+  assert.equal(find(noSshDet.render(), "details-finder").handlers.on_click, undefined, "locked when no SSH editor is installed");
+
+  // D) Actions run via cmd.exe /d /c on local Windows, and via sh -c on remote Linux (without expanding local Windows home on remote ~).
+  state["t3-actions.actions"] = { list: [{ id: "win-act", name: "Build", command: "npm run build", place: "right", cwd: "~/proj" }] };
+  env.spaces = () => [{ id: "s-win", active: true, machine: null, folder: "C:\\Users\\shenk\\repo", tabs: [{ id: "t-win", active: true }] }];
+  env.panes = () => [{ pane: "p-win", terminal: "t1", tab: "t-win", cwd: "C:\\Users\\shenk\\repo" }];
+  calls.length = 0;
+  const winActDet = load({ actions: "details", overlay: "det-win-act", source: { space: "s-win", tab: "t-win", pane: "p-win", terminal: "t1", machine: null, folder: "C:\\Users\\shenk\\repo" } });
+  fire(find(winActDet.render(), "action-run"), "on_click", {}, cx);
+  assert.deepEqual(calls.at(-1), ["terminal.open", { argv: ["cmd.exe", "/d", "/c", "npm run build"], name: "Build", place: "right", folder: "/home/me/proj" }], "Windows local action uses cmd.exe /d /c");
+
+  env.spaces = () => [{ id: "s-rem", active: true, machine: "10.126.126.1", folder: "", tabs: [{ id: "t-rem", active: true }] }];
+  env.panes = () => [{ pane: "p-rem", terminal: "10.126.126.1/t19", tab: "t-rem", cwd: "/mnt/kuorong/app" }];
+  calls.length = 0;
+  const remActDet = load({ actions: "details", overlay: "det-rem-act", source: { space: "s-rem", tab: "t-rem", pane: "p-rem", terminal: "10.126.126.1/t19", machine: "10.126.126.1", folder: "/mnt/kuorong/app" } });
+  fire(find(remActDet.render(), "action-run"), "on_click", {}, cx);
+  assert.deepEqual(calls.at(-1), ["terminal.open", { argv: ["sh", "-c", "npm run build"], name: "Build", place: "right", folder: "~/proj" }], "remote Linux action keeps sh -c and does not corrupt ~ with local home");
+
+  if (savedLocal === undefined) delete state["t3.openTarget"]; else state["t3.openTarget"] = savedLocal;
+  if (savedRemote === undefined) delete state["t3.openTargetRemote"]; else state["t3.openTargetRemote"] = savedRemote;
+  Object.assign(env, was); jobs.length = 0;
+}
 console.log("ok: Actions controls/editor; Details opens on its source, its menus under their rows and gone with it, walked by keys; its Review row shows Review and picks its range");
 })().catch((e) => { console.error(e); process.exit(1); });

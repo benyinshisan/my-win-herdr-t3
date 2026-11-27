@@ -2,7 +2,7 @@
 // The editor and the confirm dialog are main.js's.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, run, openOverlay, closeOverlay, props, shared, setShared, home, focused, panes, spaces } from "herdr";
+import { theme, run, openOverlay, closeOverlay, props, shared, setShared, home, focused, panes, spaces, window } from "herdr";
 import { tip, glow } from "./tip.js";
 import { nameText, measuredTooltip } from "./measured-text.js";
 import { stopsInit, stop, focusRoot, onStop } from "./focus.js";
@@ -42,16 +42,17 @@ function runAction(a) {
   focusSource(source);
   setShared(KEY.actions, { ...state(), last: a.id });
   // A mod pane (a review beside its agent) has no folder: use a terminal's in the same tab, else the space's.
-  const f = focused();
-  const folder = a.cwd?.startsWith("~") ? home() + a.cwd.slice(1)
-    : a.cwd || source?.folder || f?.cwd || panes().find(p => p.tab === f?.tab && p.cwd)?.cwd || spaces().find(s => s.active)?.folder;
+  const f = focused(), sp = spaces().find(s => s.active);
+  const remote = Boolean(source?.machine ?? sp?.machine);
+  const folder = !remote && a.cwd?.startsWith("~") ? home() + a.cwd.slice(1)
+    : a.cwd || source?.folder || f?.cwd || panes().find(p => p.tab === f?.tab && p.cwd)?.cwd || sp?.folder;
   // A tab action switches the active tab, so close Details beforehand to avoid its source watch firing a false warning.
   if (source && (a.place ?? "tab") === "tab") {
     if (p?.actions === "details" && (!p.overlay || openedDetails() === p.overlay)) dismissDetails();
     else closeChain();
   }
-  // shortcut: sh -c skips your shell's aliases and functions and needs sh (not plain Windows); `zsh -ic` in the command gets them.
-  run("terminal.open", { argv: ["sh", "-c", a.command], name: a.name, place: a.place ?? "tab", ...(folder ? { folder } : {}) });
+  const argv = !remote && window()?.platform === "windows" ? ["cmd.exe", "/d", "/c", a.command] : ["sh", "-c", a.command];
+  run("terminal.open", { argv, name: a.name, place: a.place ?? "tab", ...(folder ? { folder } : {}) });
 }
 
 // The bar's control: "▶ Dev | ⌄", shared/button.js's xs split (T3's ProjectScriptsControl in its header), or "Add action"

@@ -12,7 +12,7 @@ import { detailsControl, state } from "./actions.js";
 import { reviewDetailsView, prefetchRange } from "./review-details.js";
 import { menuKeys, propsLit } from "./list.js";
 import { menuRow, menuRule, MENU_ROW } from "./menu-row.js";
-import { installedTargets, knownTargets, openTarget, targetIcon, targetsMenu, openInHeight } from "./open-in.js";
+import { installedTargets, knownTargets, remoteTargets, defaultTarget, supportsOpenIn, targetLabel, resolveMachineTarget, openTarget, targetIcon, targetsMenu, openInHeight } from "./open-in.js";
 import { glow, tip, tipMark } from "./tip.js";
 import { nameText, measuredTooltip } from "./measured-text.js";
 
@@ -60,18 +60,35 @@ export function initDetails(view, cx) {
   const source = props().source;
   // The Review row's range menu reads as Details opens, so its first opening has its counts.
   if (!checking() && detailsVisibility().review !== false) prefetchRange(cx);
+  const remote = Boolean(source.machine);
   view.machineName = source.machine || "This computer";
-  view.targets = knownTargets() ?? ["Finder"];
-  view.target = "Finder";
-  if (!source.machine && window()?.platform === "macos") cx.spawn(async (cx) => {
+  view.remoteTarget = source.machine || null;
+  const fallback = defaultTarget();
+  view.targets = knownTargets() ?? [fallback];
+  view.target = remote ? (remoteTargets(view.targets)[0] ?? "Visual Studio Code") : fallback;
+  if (supportsOpenIn()) cx.spawn(async (cx) => {
     view.targets = await installedTargets();
-    view.target = view.targets.includes(shared(KEY.openTarget)) ? shared(KEY.openTarget) : "Finder";
-    if (shared(KEY.openTarget) && view.target === "Finder") setShared(KEY.openTarget, "Finder");
+    if (remote) {
+      const rTargets = remoteTargets(view.targets);
+      const saved = shared(KEY.openTargetRemote);
+      view.target = rTargets.includes(saved) ? saved : (rTargets.includes("Visual Studio Code") ? "Visual Studio Code" : (rTargets[0] ?? "Visual Studio Code"));
+    } else {
+      const saved = shared(KEY.openTarget);
+      view.target = view.targets.includes(saved) ? saved : fallback;
+      if (saved && view.target === fallback && !view.targets.includes(saved)) setShared(KEY.openTarget, fallback);
+    }
     cx.notify();
   });
-  if (!checking() && !source.machine) cx.spawn(async (cx) => {
-    const r = await exec("scutil", ["--get", "ComputerName"]).catch(() => null);
-    if (r?.code === 0) view.machineName = r.stdout.trim();
+  if (!checking() && remote) cx.spawn(async (cx) => {
+    view.remoteTarget = await resolveMachineTarget(source.machine);
+    cx.notify();
+  });
+  if (!checking() && !remote) cx.spawn(async (cx) => {
+    const plat = window()?.platform;
+    const r = plat === "macos"
+      ? await exec("scutil", ["--get", "ComputerName"]).catch(() => null)
+      : await exec("hostname").catch(() => null);
+    if (r?.code === 0 && r.stdout.trim()) view.machineName = r.stdout.trim();
     cx.notify();
   });
   // The one watch on the source: Details goes, and its menus with it (layerClosed).
@@ -108,15 +125,19 @@ export function detailsItemsMenu(view) {
 }
 
 async function openDirectory(name, source) {
-  if (!sourceOkay(source) || source.machine || !source.folder) return;
-  const opened = await openTarget(name, source.folder, () => sourceOkay(source));
-  if (opened) setShared(KEY.openTarget, opened);
+  if (!sourceOkay(source) || (!source.folder && !source.machine)) return;
+  const remote = Boolean(source.machine);
+  const opened = await openTarget(name, source.folder || "~", () => sourceOkay(source), { machine: source.machine });
+  if (opened) setShared(remote ? KEY.openTargetRemote : KEY.openTarget, opened);
 }
 
 /** Open in's menu (open-in.js, shared with Files): it only picks the app; the row's main half opens it. */
 export function openInMenu(view) {
-  const p = props();
-  return targetsMenu(view, "mods/t3-actions", p.targets ?? [], p.reason, (name) => { if (sourceOkay(p.source)) setShared(KEY.openTarget, name); closeOverlay(p.overlay); });
+  const p = props(), remote = Boolean(p.source?.machine);
+  return targetsMenu(view, "mods/t3-actions", p.targets ?? [], p.reason, (name) => {
+    if (sourceOkay(p.source)) setShared(remote ? KEY.openTargetRemote : KEY.openTarget, name);
+    closeOverlay(p.overlay);
+  }, remote);
 }
 
 /** The machine row's right-click menu: its one item. */
@@ -130,22 +151,45 @@ export function directoryMenu(view) {
 
 
 function machineRow(view, t, s) {
-  return cardRow(t, "details-context", { locked: true }).pr(0).accessibility_label(`Machine: ${view.machineName}`)
+  const remote = Boolean(s.machine);
+  const badge = remote ? "Remote" : "Local";
+  const pathTip = remote
+    ? `SSH ${view.remoteTarget || s.machine} · ${s.folder || "~"}`
+    : (s.folder || "No working directory");
+  return cardRow(t, "details-context", { locked: true }).pr(0).accessibility_label(`Machine: ${view.machineName} (${badge})`)
     .when(Boolean(s.folder), el => el.on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openLayer("directory-menu", { width: 220, height: 8 + MENU_ROW }); cx.notify(); }))
-    .child(div().id("details-machine-icon").size(16).flex_none().child(svg("mods/t3-actions/icons/laptop.svg").size(16).text_color(t.dim)))
+    .child(div().id("details-machine-icon").size(16).flex_none().child(svg(`mods/t3-actions/icons/${remote ? "server" : "laptop"}.svg`).size(16).text_color(t.dim)))
     .child(div().id("details-machine-slot").flex_1().min_w(0).child(measuredTooltip(view, t, "details-machine-name", view.machineName, nameText(view, "details-machine-name", view.machineName, { size: 13, weight: "medium" }).id("details-machine-name").w_full().whitespace_nowrap().on_hover(glow(view, "details-machine-name")), { below: true }).w_full().min_w(0)))
-    .child(div().id("details-path-slot").w(32).h_full().flex_none().flex().justify_center().items_center().child(tipMark(view, t, "details-path", s.folder || "No working directory", svg("mods/t3-actions/icons/folder.svg").size(16).text_color(t.dim), { below: true })));
+    .child(div().id("details-machine-kind").flex_none().px(5).py(1).rounded(4).bg(t.selected).text_size(10).text_color(remote ? t.accent : t.dim).child(badge))
+    .child(div().id("details-path-slot").w(32).h_full().flex_none().flex().justify_center().items_center().child(tipMark(view, t, "details-path", pathTip, svg("mods/t3-actions/icons/folder.svg").size(16).text_color(t.dim), { below: true })));
 }
 
 function openInRow(view, t, s) {
-  const available = !s.machine && window()?.platform === "macos" && Boolean(s.folder);
-  const targets = knownTargets() ?? view.targets, target = targets.includes(shared(KEY.openTarget)) ? shared(KEY.openTarget) : view.target;
-  const reason = s.machine ? "Local applications cannot open a remote directory" : !s.folder ? "No working directory" : "Open in is only available on macOS";
+  const remote = Boolean(s.machine);
+  const allTargets = knownTargets() ?? view.targets;
+  const targets = remote ? remoteTargets(allTargets) : allTargets;
+  const supported = supportsOpenIn();
+  const available = supported && (remote ? targets.length > 0 : Boolean(s.folder));
+  const saved = shared(remote ? KEY.openTargetRemote : KEY.openTarget);
+  const target = targets.includes(saved)
+    ? saved
+    : remote
+      ? (targets.includes("Visual Studio Code") ? "Visual Studio Code" : (targets[0] ?? "Visual Studio Code"))
+      : (targets.includes(view.target) ? view.target : defaultTarget());
+  const displayTarget = targetLabel(target, remote);
+  const reason = !supported
+    ? "Open in is not supported on this platform"
+    : remote
+      ? "Install VS Code or Cursor locally to open via Remote-SSH"
+      : "No working directory";
+  const tipText = available
+    ? (remote ? `SSH ${view.remoteTarget || s.machine} · ${s.folder || "~"}` : s.folder)
+    : reason;
   return split(t, { id: "details-open-row", mainId: "details-finder", moreId: "details-open-more", chevron: CHEVRON, size: "row",
-    hot: splitHot(view, "details-finder", "details-open-more"), on: hasOpen(props().overlay, "open-in"), locked: !available, label: `Open in ${target}`, moreLabel: "Choose application" },
-    main => tip(view, t, "details-finder", available ? s.folder : reason, stop(view, t, "details-finder", main.on_hover(glow(view, "details-finder")).when(available, el => el.on_click(() => {
+    hot: splitHot(view, "details-finder", "details-open-more"), on: hasOpen(props().overlay, "open-in"), locked: !available, label: `Open in ${displayTarget}`, moreLabel: "Choose application" },
+    main => tip(view, t, "details-finder", tipText, stop(view, t, "details-finder", main.on_hover(glow(view, "details-finder")).when(available, el => el.on_click(() => {
       openDirectory(target, s).catch(e => notify({ title: "Couldn't open directory", body: String(e), level: "error" }));
-    })).child(targetIcon("mods/t3-actions", target, t)).child(div().flex_1().min_w(0).truncate().child(`Open in ${target}`)), 8), { below: true }),
+    })).child(targetIcon("mods/t3-actions", target, t)).child(div().flex_1().min_w(0).truncate().child(`Open in ${displayTarget}`)), 8), { below: true }),
     more => stop(view, t, "details-open-more", rowMenu(view, "details-open-more", openInHeight(available ? targets : []), (place, keys) => openLayer("open-in", place,
       { targets: available ? targets : [], reason: available ? null : reason }, keys))(more.on_hover(glow(view, "details-open-more"))), 8));
 }

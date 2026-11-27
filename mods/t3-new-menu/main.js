@@ -26,11 +26,21 @@ function shortFolder(folder) {
   return folder;
 }
 
-// Batch-checks local folders via `sh` (`fs/promises` is sandboxed to manifest read roots and has no stat).
-// Fails open (null) if `sh` cannot run so shell issues never block opening valid folders.
+// Batch-checks local folders (PowerShell on Windows, `sh` elsewhere).
+// Fails open (null) on shell errors so probe issues never block opening valid folders.
 async function missingFolders(folders) {
   if (!folders.length) return new Set();
   try {
+    if (window()?.platform === "windows") {
+      const list = folders.map((d) => `'${d.replace(/['‘’‚‛]/g, "$&$&")}'`).join(",");
+      const script = `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); @(${list}) | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Container) } | ConvertTo-Json -Compress`;
+      const r = await exec("powershell", ["-NoProfile", "-Command", script]);
+      if (r.code !== 0) return null;
+      const out = r.stdout.trim();
+      if (!out) return new Set();
+      const parsed = JSON.parse(out);
+      return new Set(Array.isArray(parsed) ? parsed : [parsed]);
+    }
     const r = await exec("sh", ["-c", 'for d; do [ -d "$d" ] || printf "%s\\0" "$d"; done', "sh", ...folders]);
     if (r.code !== 0) return null;
     return new Set(r.stdout.split("\0").filter(Boolean));

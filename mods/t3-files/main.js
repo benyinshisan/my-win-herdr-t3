@@ -11,14 +11,14 @@ import { treeRows, treeIndex, pathEntries, sortEntries, treeKey, treeList, treeR
 import { withNav, treeHead, navOpen, setNavOpen, holdWidth, NAV_NARROW, navShown } from "./nav-column.js";
 import { MENU_W, FOLDER_H, MENU_CLOSED, openMenu, closeMenus, rowItems, launch, initMenu, closeMenu, menuView } from "./menus.js";
 import { KEY, wrapLines, setWrapLines } from "./store.js";
-import { installedTargets, knownTargets, targetIcon, openInHeight } from "./open-in.js";
+import { installedTargets, knownTargets, remoteTargets, defaultTarget, isFileManager, supportsOpenIn, targetLabel, targetIcon, openInHeight } from "./open-in.js";
 import { split, ghostButton, tint, GROUP_GAP } from "./button.js";
 import { loadingState, noticeBar } from "./panel-states.js";
 import { stopsInit, stopsEnd, enter, focusRoot, stop, within } from "./focus.js";
 import { opener, popupOpen, hang } from "./trigger.js";
 import { tip, hoverKept, glow } from "./tip.js";
 import { MENU_ROW } from "./menu-row.js";
-import { LIST, join, parseListing } from "./file-listing.js";
+import { LIST, join, parseListing, listDirectory } from "./file-listing.js";
 import { IGNORED, PROBE, REMOTE_SEARCH, REMOTE_MAX, parentOf, nameOf, ancestors, filesRoot, parseIgnored, markIgnored, folderEntries, terms, narrows,
   filterPaths, rankPaths, kindOf, languageOf, readProblem, failedRead, ticket } from "./model.js";
 import { alpha } from "./color.js";
@@ -84,8 +84,8 @@ export default class Files extends View {
     this.fs.hold = () => this.searchFocused || this.treeHandle.is_focused() || this.navHandle.is_focused();
     this.search.on("focus", (_e, cx) => { this.searchFocused = true; cx.notify(); });
     this.search.on("blur", (_e, cx) => { this.searchFocused = false; cx.notify(); });
-    this.targets = ["Finder"];
-    if (window()?.platform === "macos") cx.spawn(async cx => { this.targets = await installedTargets(); cx.notify(); });
+    this.targets = [defaultTarget()];
+    if (supportsOpenIn()) cx.spawn(async cx => { this.targets = await installedTargets(); cx.notify(); });
     this.navOpen = navOpen();
     /** @type {boolean | undefined} */
     this.narrowNav = undefined;
@@ -95,7 +95,7 @@ export default class Files extends View {
     this.cached = new Set();
     // The state being worked for, and a count that moves each time that changes (going).
     this.awake = null; this.gen = 0;
-    if (!checking()) cx.spawn(async () => { await exec("rm", ["-rf", `${appHome()}/${CACHE}`]).catch(() => null); });
+    if (!checking()) cx.spawn(async () => { await fs.rm(`${appHome()}/${CACHE}`, { recursive: true, force: true }).catch(() => null); });
     // A hidden copy isn't drawn, so this is what sees it go out of view. One that has shown nothing has nothing to see go.
     cx.timer.every(1000, (cx) => { if (!this.states.size) return; this.sync(cx); this.poll(cx); });
     // `t3-files.open:<path from the space's folder>` and `t3-files.search:<words>`, for keys and scripts (the demo's);
@@ -286,22 +286,32 @@ export default class Files extends View {
     const drawn = () => JSON.stringify([st.entries.get(rel), st.errors.get(rel), st.entries.get(rel)?.map(e => st.ignored.has(join(rel, e.name)))]);
     const before = drawn();
     const inIgnored = [rel, ...ancestors(rel)].some((p) => p && st.ignored.has(p));
+    const localWin = !st.on && window()?.platform === "windows";
     const [r, ig] = await Promise.all([
-      limited(fresh, () => exec("sh", ["-c", LIST, "files", dir], { on: st.on })).catch((e) => ({ code: 1, stdout: "", stderr: String(e?.message ?? e) })),
+      limited(fresh, () => listDirectory(exec, dir, st.on, window()?.platform)),
       // Asked in the folder itself, so Git answers for the repository it's in, a clone inside the space's folder too, as T3's;
-      // in none, it says nothing is ignored.
-      !inIgnored ? limited(fresh, () => exec("sh", ["-c", IGNORED, "files", dir, ""], { cwd: dir, on: st.on })).catch(() => null) : null,
+      // in none, it says nothing is ignored. On Windows local we ask Git directly after listing entries (no `sh`).
+      !inIgnored && !localWin ? limited(fresh, () => exec("sh", ["-c", IGNORED, "files", dir, ""], { cwd: dir, on: st.on })).catch(() => null) : null,
     ]);
     if (!fresh()) return false;
     if (r.code !== 0) {
       // Why, for the folder's row to say on hover: what the shell or the host said.
       st.errors.set(rel, r.stderr?.trim() || `Listing it ended with code ${r.code}.`);
     } else {
-      const entries = parseListing(r.stdout);
+      const entries = r.entries;
       st.entries.set(rel, entries);
       st.errors.delete(rel);
       if (ig) {
         markIgnored(st.ignored, rel, entries, new Set([...parseIgnored(ig.stdout)].map((name) => join(rel, name))));
+      } else if (!inIgnored && localWin && entries.length && st.git) {
+        const found = new Set();
+        for (let i = 0; i < entries.length; i += 100) {
+          const batch = entries.slice(i, i + 100).map((e) => (e.dir ? `${e.name}/` : e.name));
+          const gr = await limited(fresh, () => exec("git", [...GIT, "check-ignore", "-z", "--", ...batch], { cwd: dir })).catch(() => null);
+          if (!fresh()) return false;
+          if (gr?.stdout) for (const name of parseIgnored(gr.stdout)) found.add(join(rel, name));
+        }
+        markIgnored(st.ignored, rel, entries, found);
       }
     }
     const moved = st.loading.delete(rel) || drawn() !== before;
@@ -502,8 +512,13 @@ export default class Files extends View {
         if (r.code !== 0) return { problem: "This image can't be read." };
         await fs.writeFile(dest, Buffer.from(r.stdout.replace(/\s+/g, ""), "base64"));
       } else {
-        const r = await exec("cp", [abs, dest]);
-        if (r.code !== 0) return { problem: "This image can't be read." };
+        const copied = await fs.copyFile(abs, dest).then(() => true).catch(() => false);
+        if (!copied) {
+          const r = window()?.platform === "windows"
+            ? await exec("powershell", ["-NoProfile", "-Command", `Copy-Item -LiteralPath '${abs.replace(/\//g, "\\").replace(/['‘’‚‛]/g, "$&$&")}' -Destination '${dest.replace(/\//g, "\\").replace(/['‘’‚‛]/g, "$&$&")}' -Force`]).catch(() => ({ code: 1 }))
+            : await exec("cp", [abs, dest]).catch(() => ({ code: 1 }));
+          if (r.code !== 0) return { problem: "This image can't be read." };
+        }
       }
       if (!fresh()) { await fs.unlink(dest).catch(() => null); return null; }
       this.cached.add(name);
@@ -580,10 +595,12 @@ export default class Files extends View {
         if (!st.paths) {
           const r = st.git
             ? await exec("git", [...GIT, "ls-files", "-co", "--exclude-standard", "-z"], { cwd: st.root }).catch(() => null)
-            : await exec("sh", ["-c", "find . -name .git -prune -o -type f -print | sed 's|^\\./||' | head -n 200000"], { cwd: st.root }).catch(() => null);
+            : window()?.platform === "windows"
+              ? await exec("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $root = (Get-Location).Path.TrimEnd('\\') + '\\'; Get-ChildItem -LiteralPath . -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '[\\\\/]\\.git([\\\\/]|$)' } | Select-Object -First 200000 | ForEach-Object { $_.FullName.Substring($root.Length) -replace '\\\\','/' }"], { cwd: st.root }).catch(() => null)
+              : await exec("sh", ["-c", "find . -name .git -prune -o -type f -print | sed 's|^\\./||' | head -n 200000"], { cwd: st.root }).catch(() => null);
           if (!fresh()) return;
           if (!r || r.code !== 0) return done({ error: "Files can't be searched. Click to retry." });
-          st.paths = r.stdout.split(st.git ? "\0" : "\n").filter(Boolean);
+          st.paths = r.stdout.split(st.git ? "\0" : /\r?\n/).filter(Boolean);
           st.lower = st.paths.map((p) => p.toLowerCase());
           st.last = null;
         }
@@ -628,7 +645,8 @@ export default class Files extends View {
 
   // A tree row's menu, at the pointer (or, from the keys, where the app puts one, its first row lit).
   rowMenu(st, path, keys = false) {
-    const agent = terminalFor(st.id), editors = (knownTargets() ?? this.targets).filter(name => name !== "Finder");
+    const agent = terminalFor(st.id), all = knownTargets() ?? this.targets;
+    const editors = st.on ? remoteTargets(all) : all.filter(name => !isFileManager(name));
     const n = rowItems({ remote: Boolean(st.on), platform: window()?.platform, agent, editors }).length;
     openMenu("row", { height: 8 + n * MENU_ROW }, { source: this.source(st), path, agent: agent ? { terminal: agent.terminal } : null, editors }, keys);
     this.opened = { id: `row:${path}`, at: Date.now() };
@@ -749,14 +767,19 @@ export default class Files extends View {
   // T3's OpenInPicker in its header, outlined: the app's icon opens the file or folder there; ⌄ picks the app (menus.js,
   // open-in.js's list, Details' too), its menu's right edge with the pair's.
   openControl(st, t) {
-    const names = knownTargets() ?? this.targets, target = names.includes(shared(KEY.openTarget)) ? shared(KEY.openTarget) : "Finder", available = !st.on && window()?.platform === "macos";
+    const remote = Boolean(st.on), all = knownTargets() ?? this.targets;
+    const names = remote ? remoteTargets(all) : all;
+    const saved = shared(remote ? KEY.openTargetRemote : KEY.openTarget);
+    const target = names.includes(saved) ? saved : remote ? (names.includes("Visual Studio Code") ? "Visual Studio Code" : (names[0] ?? "Visual Studio Code")) : defaultTarget();
+    const available = supportsOpenIn() && (!remote || names.length > 0);
+    const displayTarget = targetLabel(target, remote);
     const id = "t3-files-open-in", moreId = "t3-files-open-more";
     const hover = key => (over, cx) => { if (over) this.hot = key; else if (this.hot === key) this.hot = null; cx.notify(); };
     const hot = this.hot === id || within(this, [id]) ? "main" : this.hot === moreId || within(this, [moreId]) ? "more" : null;
     // The keyboard walks only an enabled half.
     const kept = (key, el) => available ? stop(this, t, key, el, 8) : el;
-    return split(t, { id: "t3-files-open-group", mainId: id, moreId, chevron: `${MOD}/icons/chevron-down.svg`, size: "xs", surface: "chrome", hot, on: popupOpen(this, moreId, MENU_CLOSED), disabled: !available, label: `Open in ${target}`, moreLabel: "Choose application" },
-      main => tip(this, t, id, available ? `Open in ${target}` : "Local applications cannot open a remote file", kept(id, main.child(this.targetIcon(target, t, 14)).on_hover(hover(id))
+    return split(t, { id: "t3-files-open-group", mainId: id, moreId, chevron: `${MOD}/icons/chevron-down.svg`, size: "xs", surface: "chrome", hot, on: popupOpen(this, moreId, MENU_CLOSED), disabled: !available, label: `Open in ${displayTarget}`, moreLabel: "Choose application" },
+      main => tip(this, t, id, available ? `Open in ${displayTarget}` : (remote ? "Install VS Code or Cursor locally to open via Remote-SSH" : "Open in is not supported on this platform"), kept(id, main.child(this.targetIcon(target, t, 14)).on_hover(hover(id))
         .when(available, el => el.on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); launch(this.source(st), st.file ?? st.folder, target, rootOkay); })))),
       more => kept(moreId, more.on_hover(hover(moreId)).when(available, opener(this, { id: moreId, closed: MENU_CLOSED, onOpen: (b, cx) => {
         openMenu("open-in", { height: openInHeight(names), ...hang(b, MENU_W) }, { source: this.source(st), targets: names }, !b);

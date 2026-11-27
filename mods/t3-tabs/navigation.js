@@ -10,9 +10,14 @@ import { t3Settings } from "./layout-settings.js";
 import { KEY } from "./store.js";
 import { writeLabel } from "./labels.js";
 
-// Checks a local directory via `sh` (`fs/promises` is sandboxed to manifest read roots and has no stat); fails open on shell errors.
+// Checks a local directory (PowerShell on Windows, `sh` elsewhere); fails open on shell errors.
 async function folderExists(folder) {
   try {
+    if (window()?.platform === "windows") {
+      const q = folder.replace(/['‘’‚‛]/g, "$&$&");
+      const r = await exec("powershell", ["-NoProfile", "-Command", `if (Test-Path -LiteralPath '${q}' -PathType Container) { exit 0 } else { exit 1 }`]);
+      return r.code !== 1;
+    }
     const r = await exec("sh", ["-c", '[ -d "$1" ]', "sh", folder]);
     return r.code !== 1;
   } catch {

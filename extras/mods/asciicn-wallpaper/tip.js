@@ -4,9 +4,42 @@ import { div } from "gpui-kit";
 import { v_flex, Popup } from "gpui-base";
 import { keys, window } from "herdr";
 
-// An action's key as the new menu writes it: ⇧⌘O. Read from the bindings, so a rebound key says so.
+const isCmdStroke = (s) => {
+  const low = s.toLowerCase();
+  return low.startsWith("cmd-") || low.startsWith("super-") || low.startsWith("win-")
+    || low.includes(" cmd-") || low.includes(" super-") || low.includes(" win-")
+    || low.includes("-cmd-") || low.includes("-super-") || low.includes("-win-");
+};
+
+// One-pass action -> formatted key label map for views that display many shortcuts at once (calls keys() once).
+export function keyMap(actions) {
+  const mac = window()?.platform === "macos";
+  const want = actions ? new Set(actions) : null;
+  const best = {};
+  for (const b of keys()) {
+    const act = b.action;
+    if (!act || (want && !want.has(act)) || !b.keys?.trim()) continue;
+    const preferred = mac ? isCmdStroke(b.keys) : !isCmdStroke(b.keys);
+    if (!best[act] || (preferred && !best[act].preferred)) {
+      best[act] = { keys: b.keys, preferred };
+    }
+  }
+  const out = {};
+  for (const act of Object.keys(best)) out[act] = keyLabel(best[act].keys);
+  return out;
+}
+
+// An action's key as the UI writes it: ⇧⌘O on macOS, Ctrl+Alt+D on Windows/Linux (preferring non-Super keys off macOS).
 export function keyOf(action) {
-  return keyLabel(keys().find(b => b.action === action)?.keys ?? "");
+  const mac = window()?.platform === "macos";
+  let fallback = "";
+  for (const b of keys()) {
+    if (b.action !== action || !b.keys?.trim()) continue;
+    const preferred = mac ? isCmdStroke(b.keys) : !isCmdStroke(b.keys);
+    if (preferred) return keyLabel(b.keys);
+    if (!fallback) fallback = b.keys;
+  }
+  return fallback ? keyLabel(fallback) : "";
 }
 
 // The undo notice's button, as T3's threadUndoLabel: the key in it, so no hover is needed to learn it, and plain Undo with none bound.

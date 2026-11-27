@@ -1,11 +1,11 @@
-// Files and Review's menu offers what a path can do; Insert preserves the clipboard (menus.js).
+// Files and Review's menu offers what a path can do (macOS, Windows, Linux, Remote-SSH); Insert preserves the clipboard (menus.js).
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const src = ["store.js", "menus.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
-  .replace(/^import [^;]*;\r?\n/gm, "").replace(/^export (function|const) /gm, "$1 ") + "\nglobalThis.menu = { rowItems, mention, initMenu, closeMenu, choose };";
+const src = ["store.js", "open-in.js", "menus.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
+  .replace(/^import [^;]*;\r?\n/gm, "").replace(/^export (async )?(function|const) /gm, "$1$2 ") + "\nglobalThis.menu = { rowItems, mention, initMenu, closeMenu, choose };";
 const calls = [], notices = [], jobs = []; let clipboard = "original";
 const watches = [], closed = [];
 let menuProps = { files: "row", overlay: "o1", source: { space: "s1", tab: "b1", root: "/r1" } };
@@ -13,16 +13,29 @@ let shown = [{ id: "s1", active: true, tabs: [{ id: "b1", active: true }] }];
 const context = vm.createContext({ checking: () => false, run: (c, a) => calls.push([c, a]), notify: n => notices.push(n), MENU_ROW: 28,
   props: () => menuProps, spaces: () => shown, closeOverlay: id => closed.push(id), closeChain: () => closed.push("chain"),
   theme: () => ({ dim: "#888", foreground: "#fff" }), window: () => ({ platform: "macos" }), join: (a, b) => a ? `${a}/${b}` : b,
-  svg: () => ({ size: () => ({ flex_none: () => ({ text_color: () => ({}) }) }) }), pierreFileIcon: () => ({}),
-  setShared() {}, stopsInit() {}, stopsEnd() {}, menuClosed() {}, propsLit: () => -1 });
+  svg: () => ({ size: () => ({ flex_none: () => ({ text_color: () => ({}) }) }) }), image: () => ({ size: () => ({ flex_none: () => ({}) }) }), pierreFileIcon: () => ({}),
+  setShared() {}, stopsInit() {}, stopsEnd() {}, menuClosed() {}, propsLit: () => -1, exec: async () => ({ code: 0, stdout: "", stderr: "" }), hc: async () => ({ code: 0, stdout: "{}", stderr: "" }) });
 vm.runInContext(src, context);
 const ids = (o) => [...context.menu.rowItems(o).map((it) => it.id)];
 const agent = { terminal: "t1" };
 
+// Local macOS
 assert.deepEqual(ids({ platform: "macos", agent, editors: ["Zed"] }), ["open", "reveal", "open-with", "copy-path", "mention"]);
+assert.equal(context.menu.rowItems({ platform: "macos" }).find((it) => it.id === "reveal").label, "Reveal in Finder");
 assert.deepEqual(ids({ platform: "macos" }), ["open", "reveal", "copy-path", "mention"], "no editors: no Open with");
-assert.deepEqual(ids({ platform: "macos", remote: true, editors: ["Zed"] }), ["copy-path", "mention"], "another machine's: nothing opens here");
-assert.deepEqual(ids({ platform: "linux" }), ["copy-path", "mention"]);
+
+// Local Windows
+assert.deepEqual(ids({ platform: "windows", agent, editors: ["Visual Studio Code"] }), ["open", "reveal", "open-with", "copy-path", "mention"]);
+assert.equal(context.menu.rowItems({ platform: "windows" }).find((it) => it.id === "reveal").label, "Reveal in Explorer");
+
+// Local Linux
+assert.deepEqual(ids({ platform: "linux", agent }), ["open", "copy-path", "mention"]);
+
+// Remote with SSH editors vs without SSH editors
+assert.deepEqual(ids({ platform: "windows", remote: true, editors: ["Visual Studio Code"] }), ["open", "open-with", "copy-path", "mention"], "remote with SSH editor offers Open (SSH) & Open with (SSH), never Reveal");
+assert.equal(context.menu.rowItems({ platform: "windows", remote: true, editors: ["Visual Studio Code"] })[0].label, "Open (SSH)");
+assert.deepEqual(ids({ platform: "windows", remote: true, editors: [] }), ["copy-path", "mention"], "remote without SSH editors: copy & mention only");
+assert.deepEqual(ids({ platform: "windows", deleted: true, editors: ["Visual Studio Code"] }), ["copy-path"], "deleted file: Copy path only");
 assert.equal(context.menu.rowItems({}).at(-1).disabled, true, "no terminal in the tab: Insert is off");
 
 // A menu acts only while the space and tab it opened on show: it closes itself when they don't, and its watch ends with it.
@@ -71,5 +84,5 @@ const cx = { read_from_clipboard: () => clipboard, write_to_clipboard: v => { cl
   assert.equal(calls.length, before); assert.equal(clipboard, undefined); assert.equal(notices.length, 1);
   clipboard = "kept"; context.menu.mention("a\nwhoami", "t1", cx);
   assert.equal(calls.length, before); assert.equal(clipboard, "kept", "a newline filename cannot execute through an unbracketed paste");
-  console.log("ok: Files menu items, relative paths and clipboard-safe terminal insertion");
+  console.log("ok: Files menu items (macOS, Windows, Linux, Remote-SSH), relative paths and clipboard-safe terminal insertion");
 })().catch(e => { console.error(e); process.exitCode = 1; });

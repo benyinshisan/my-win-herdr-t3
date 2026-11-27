@@ -9,10 +9,17 @@ export const nameOf = (p) => p.slice(p.lastIndexOf("/") + 1);
 /** The folders above a path, from the top: `a/b/c` → `a`, `a/b`. */
 export const ancestors = (p) => { const out = []; for (let at = p.indexOf("/"); at > 0; at = p.indexOf("/", at + 1)) out.push(p.slice(0, at)); return out; };
 
-const normPath = (p) => p && p.length > 1 ? p.replace(/\/+$/, "") || "/" : p || "";
+const normPath = (p) => {
+  if (!p) return "";
+  const s = p.replace(/\\/g, "/");
+  return s.length > 1 ? s.replace(/\/+$/, "") || "/" : s;
+};
 const insidePath = (child, parent) => {
   const c = normPath(child), p = normPath(parent);
-  return Boolean(c && p) && (c === p || c.startsWith(p === "/" ? "/" : `${p}/`));
+  if (!c || !p) return false;
+  const win = /^[a-zA-Z]:/.test(p);
+  const cc = win ? c.toLowerCase() : c, pp = win ? p.toLowerCase() : p;
+  return cc === pp || cc.startsWith(pp === "/" ? "/" : `${pp}/`);
 };
 
 /**
