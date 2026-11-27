@@ -12,7 +12,6 @@ import { detailsFor, detailsAt, detailsLine, detailsCard } from "./details.js";
 import { programIcon } from "./program.js";
 import { stop, within } from "./focus.js";
 import { MOTION, foldArrow } from "./motion.js";
-import { pin } from "./pins.js";
 import { openMenu } from "./menu.js";
 import { button, radiusOf } from "./button.js";
 import { alpha } from "./color.js";
@@ -176,9 +175,8 @@ export function agentEntries(view, t, { list, all, shown, ps, sp, now, byPriorit
           // The row's about to move from under the pointer.
           view.hovered = view.hot = null;
           detailsFor(view, null, cx);
-          // A pin ends a snooze, in pins.js: here the Inbox may not have started yet.
-          if (isPinned) run(`t3-tabs.unpin:${a.address}`);
-          else pin(a.address);
+          // A pin ends a snooze and offers Undo through t3-tabs (pins.js + notice.js).
+          run(`t3-tabs.${isPinned ? "unpin" : "pin"}:${a.address}`);
           cx.notify();
         }), radiusOf()));
     // A row leads with what the agent is on; an automatic tab number says nothing.

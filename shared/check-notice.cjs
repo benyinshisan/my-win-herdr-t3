@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const kit = require("../mods/t3-tabs/check-kit.js");
+const kit = require("./check-kit.js");
 const { plain } = kit;
 
 function harness() {

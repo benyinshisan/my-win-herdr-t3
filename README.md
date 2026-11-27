@@ -22,14 +22,14 @@ I'd worked this way in T3 Code: what's running stays out of sight, what needs me
 - **Home**: putting away the agent you're looking at lands on a quiet page, not the next card. What to look at next is yours to pick. Settings (`cmd-shift-,`) can make it go on to the next card instead, or make Home a terminal or a mod of your own.
 - **One name, one set of marks**: cards, lists, tabs and pane headers name each terminal the same way, and cards, lists and tabs share one set of status marks.
 - **Go to** (`cmd-p`): jump to any pane, agent or program, by its name. When recent panes change order, Enter follows the pane you selected.
-- **Clean up** (`cmd-shift-r` / `ctrl-alt-r`, or the trash can in the sidebar footer) reclaims what's finished without leaving Inbox: **Settled** agents and **Idle shells** appear in separate folded blocks you can close individually or all at once, and each program left behind, still running where no agent is at work any more, is a card you can go to or **Stop**.
+- **Clean up** (`cmd-shift-r` / `alt-r`, or the trash can in the sidebar footer) reclaims what's finished without leaving Inbox: **Settled** agents and **Idle shells** appear in separate folded blocks you can close individually or all at once, and each program left behind, still running where no agent is at work any more, is a card you can go to or **Stop**.
 - **New** lists open spaces first, followed by remembered projects whose last terminal closed. Pick a remembered project to reopen it in its original folder and on its original machine, or remove stale records with `×` or `ctrl-d`.
 - **Details** (`cmd-shift-b`): locked computer/directory, Open in and global Actions, then Review: one click shows Review, its arrow picks the range. Installed T3 editors, including VSCodium and JetBrains, share one preference with Files; choosing only remembers it, and the main button opens it. Right-click the card to choose what to show.
 - **Slim tabs and framed panes**, in T3 Code's look. In Inbox, clicking the space name in the tab bar breadcrumb opens a menu with New tab and all agents, sub-agents and terminal programs in that space.
 - **Sub-agent menu**: a descendant count opens only the tree, in its original order. Click a row or use arrows and Enter to peek; right-click for the same agent menu as the sidebar, including Send back and Copy address. Each row has the mark an Agents row uses: idle shows elapsed time, Failed is red, and a done dot goes once you've seen it.
 - **Other machines**: their spaces grouped by machine, their Inbox cards marked. In Lists, hover an Agents row to see its machine's name.
 - **Disconnect warning**: a machine heading warns when its agents will stop after you disconnect. Click the warning for Herdr's fix instructions; nothing privileged runs automatically.
-- **Files**: a read-only T3-style tree, the same as Review's, and one tab per file. Search keeps the tree, directory breadcrumbs keep a return trail, and the header's controls keep fixed slots across Preview/Code. Hide retains tabs; close releases them. Large trees cancel obsolete expansion work and draw only visible rows. Drag a file or folder row into a terminal to insert its path without Enter; cross-machine copies and refusals follow Herdr’s rules. Insert into terminal remains in the menu.
+- **Files** and **Changes**: Files is a read-only T3-style tree, the same as Review's, and one tab per file. Search keeps the tree, directory breadcrumbs keep a return trail, and the header's controls keep fixed slots across Preview/Code. Hide retains tabs; close releases them. Large trees cancel obsolete expansion work and draw only visible rows. Drag a file or folder row into a terminal to insert its path without Enter; cross-machine copies and refusals follow Herdr’s rules. Insert into terminal remains in the menu. **Changes** (`alt-g`) docks Herdr's built-in Git status/diff/commit surface inside the space panel for local and remote repositories.
 - **Review** (optional): one closable tab per space, with its own range and reading position. Switching retains it; closing and re-adding starts from the default range. Drag file/folder rows into terminals or use Files' same right-click menu; deleted files only offer Copy path and cannot drag, and subgroup rows have neither action. Right-click preserves the current file and reviewed boxes.
 
 Each in detail: [the guide](docs/user/guide.md).
@@ -59,12 +59,13 @@ Dragging, sweeping across rows, pins and the rest: [Everyday use](docs/user/guid
 | `cmd-shift-s` | Settle the agent you're looking at and go Home, or bring it back |
 | `cmd-]` / `cmd-[` | Next or previous agent, in the sidebar's order |
 | `cmd-p` | Go to any pane |
-| `cmd-shift-r` / `ctrl-alt-r` | Open Clean up |
-| `cmd-shift-h` | Go Home |
-| `cmd-shift-,` | The layout's settings |
-| `cmd-alt-b` | Show or hide the space panel, on the page last shown |
-| `cmd-shift-g` | Open Review, or close the panel showing it (Review extra) |
-| `cmd-t` | New tab here; at Home, pick the space first |
+| `cmd-shift-r` / `alt-r` | Open Clean up |
+| `cmd-shift-h` / `alt-0` | Go Home |
+| `cmd-shift-,` / `alt-,` | The layout's settings (Home, Sidebar, Shortcuts) |
+| `cmd-alt-b` / `alt-b` | Show or hide the space panel, on the page last shown |
+| `alt-g` | Open Changes, or close the panel showing it |
+| `cmd-shift-g` / `alt-shift-g` | Open Review, or close the panel showing it (Review extra) |
+| `cmd-t` / `ctrl-shift-t` / `alt-t` | New tab here; at Home, pick the space first |
 
 All of them: [Keys](docs/user/guide.md#keys).
 

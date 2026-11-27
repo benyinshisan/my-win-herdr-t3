@@ -157,7 +157,7 @@ pane mod 只有通过 `shared("<mod>.program") = { icon, tint, name, inbox: true
 
 Go to（`cmd-p`）列出所有 pane，最近的在前，打开时选中之前的 pane，所以 `cmd-p`、Enter 来回切换；Enter 跨 space 聚焦，`ctrl-d` 走安全关闭。New 先列出已打开的 space，当前项排最前，再列出 `t3.projects` 记住但尚未打开的 Project。常驻的 `t3-tabs` 记录 Project。New 按机器和目录这一对值判断 Project 是否已打开。选已打开的 space 在其当前位置新建标签，选 Project 则用 `space.new` 在原机器和目录重新打开，并保留显式命名。平台修饰键加 `1…9` 选择对应行。底栏可新建 space，多机器时先问哪台。见 [New](docs/internals/specs/dialogs.md#new) 和 [storage](docs/internals/storage.md)。
 
-**Clean up**（`t3-tabs.cleanup`）不离开 Inbox，打开一个对话框，它本身就是确认框。当前标签之外已由 core 确认为 Settled 的 agent 和停在提示符的非 agent shell 折成一块，写明数量和随之关闭的 space，展开按 space 列名字；**Close** 一起关掉，逐个复查，清空的 space 随之关闭。被落下的程序，也就是所在 space 已没有在工作的 agent、且不是你正在的 space 里仍在运行的非 agent 终端，各是一张卡片，写明 space、机器和前台进程：点卡片跳过去，点 `Stop` 或高亮后按 `ctrl-d` 当场停掉；用文字而不用 `×`，因为它不再询问。还有 agent 在工作的 space 里的程序算在用，不列出。数量和随之关闭的 space 随仍在的终端实时更新。底部说明跳过了什么：当前标签，以及你正在的 space 里的程序。两样都没有时弹出提示。见 [Clean up](docs/internals/specs/dialogs.md#clean-up) 和[清理命令](docs/internals/specs/tab-bar.md#t3-tabs-commands)。
+**Clean up**（`t3-tabs.cleanup`）不离开 Inbox，打开一个对话框，它本身就是确认框。当前标签之外已由 core 确认为 Settled 的顶层 agent（**Settled**）和停在提示符的非 agent shell（**Idle shells**）拆成两个各自可展开的折叠分组，各带右端固定 54px 的 **Close**、数量与随之关闭的 space；展开列出带程序／终端图标的行与行尾 **Close**（`ctrl-d`）。两组都在时底部主按钮为 **Close all `<n>`**，否则为 **Close `<n>`**，逐个复查并关闭清空的 space。被落下的程序（所在 space 已无在工作的 agent、且不是当前 space 的运行中非 agent 终端）各是一张卡片，写明 space、机器、前台进程与固定 54px **Stop**：点卡片跳过去，点 `Stop`（用文字而不用 `×`，因为它不再询问）或按 `ctrl-d` 当场停掉。还有 agent 在工作的 space 里的程序算在用，不列出。数量和随之关闭的 space 实时更新，底部说明跳过的范围，没有可清理项时弹出提示。见 [Clean up](docs/internals/specs/dialogs.md#clean-up) 和[清理命令](docs/internals/specs/tab-bar.md#t3-tabs-commands)。
 
 Actions 全局一份。`▶` 重跑上次的动作，菜单运行另一个并设为主动作，齿轮编辑。动作有 Name、Command，可选 Folder 和图标，按 Run in（Tab、Right 或 Down：新标签或分屏）运行：`terminal.open { argv: ["sh", "-c", command], name, place, folder? }`，结束后 shell 保留。没填 Folder 时在聚焦终端的 cwd 运行，否则用 space 文件夹。
 
@@ -167,7 +167,7 @@ Actions 全局一份。`▶` 重跑上次的动作，菜单运行另一个并设
 
 Home 是按需创建、本机一个隐形 space，不属于任何 Project，各机器共用，只靠记住的 id 或确切名字 `Home\u200b` 认领，所有列表都不显示它。里面是一个 mod（默认 `t3-home`）或 shell；这个 shell 起了 agent，就原地变成普通 space，下次 Home 重新创建。
 
-布局设置（底栏 sliders 或 `cmd-shift-,`）分两页。Home 页恰好两项存下来的偏好；Sidebar 页只有 Sidebar shows（Inbox 或 Lists），和 `cmd-shift-l` 一样读取并切换布局自己的侧栏栈，不另存：
+布局设置（底栏 sliders 或 `cmd-shift-,`／`alt-,`）分三页：Home 页放两项存下来的偏好；Sidebar 页只有 Sidebar shows（Inbox 或 Lists），读取并切换布局自己的侧栏栈而不另存；Shortcuts 页按当前平台从 `keys.json` 实时分组展示快捷键并标注未安装的可选扩展（如 Review）：
 
 | 偏好 | 选择与作用 |
 | --- | --- |
@@ -184,25 +184,25 @@ Home 是按需创建、本机一个隐形 space，不属于任何 Project，各�
 
 | 键（`keys.json` 布局上下文） | 命令／行为 |
 | --- | --- |
-| `cmd-shift-b` | `t3-tabs.details`，切详情；侧栏用原按钮 |
-| `cmd-alt-b` | `t3-tabs.panel`，隐藏／恢复space面板 |
-| `cmd-b` | `t3-tabs.toggle-sidebar` |
-| `cmd-shift-l` | `t3-tabs.sidebar`，Lists ↔ Inbox |
-| `cmd-shift-g`／`cmd-shift-e` | `t3-tabs.review`／`t3-tabs.files`，Review／Files 开关 |
-| `cmd-shift-s` | `t3-tabs.settle`，当前 Inbox agent/mod 卡 |
-| `cmd-shift-z` | `t3-tabs.undo`，Undo 有效时 |
-| `cmd-p` | `mod.open:t3-picker` |
-| `cmd-shift-r`／`ctrl-alt-r` | `t3-tabs.cleanup` |
-| `cmd-]`／`cmd-[` | `t3-tabs.next/prev`，agent，不循环 |
-| `cmd-w`、`ctrl-alt-shift-x` | `t3-tabs.close-tab` |
-| `cmd-shift-w`、`ctrl-alt-x` | `t3-tabs.close-pane` |
-| `cmd-shift-h` | `t3-tabs.home` |
-| `cmd-shift-,` | `t3-tabs.settings` |
-| `cmd-t`、`ctrl-alt-c` | `t3-tabs.new`，在 Home 或没有打开的 space 时开 New |
-| `ctrl-1…9`、`ctrl-alt-shift-1…9` | `t3-tabs.space:<n>`，不含 Home |
-| `cmd-alt-]`／`[`、`ctrl-alt-shift-]`／`[` | `t3-tabs.space-next/space-prev` |
-| `cmd-1…9`、`ctrl-alt-1…9` | `t3-tabs.tab:<n>`，显示的标签 |
-| `cmd-shift-]`／`[`、`ctrl-tab/ctrl-shift-tab`、`ctrl-alt-]`／`[` | `t3-tabs.tab-next/tab-prev`，循环 |
+| `cmd-shift-b`／`alt-d` | `t3-tabs.details`，切详情；侧栏用原按钮 |
+| `cmd-alt-b`／`alt-b` | `t3-tabs.panel`，隐藏／恢复 space 面板 |
+| `cmd-b`／`ctrl-shift-b` | `t3-tabs.toggle-sidebar` |
+| `cmd-shift-l`／`alt-i` | `t3-tabs.sidebar`，Lists ↔ Inbox |
+| `cmd-shift-e`／`alt-e`、`alt-g`、`cmd-shift-g`／`alt-shift-g` | `t3-tabs.files`／`t3-tabs.changes`／`t3-tabs.review`，Files／Changes／Review 开关 |
+| `cmd-shift-s`／`alt-s` | `t3-tabs.settle`，当前 Inbox agent/mod 卡 |
+| `cmd-shift-z`／`alt-z` | `t3-tabs.undo`，Undo 有效时 |
+| `cmd-p`／`alt-p`／`ctrl-shift-k` | `mod.open:t3-picker` |
+| `cmd-shift-r`／`alt-r` | `t3-tabs.cleanup` |
+| `cmd-]`／`cmd-[`、`alt-down`／`alt-up` | `t3-tabs.next/prev`，agent，不循环 |
+| `cmd-w`、`ctrl-shift-w` | `t3-tabs.close-tab` |
+| `cmd-shift-w`、`ctrl-shift-x` | `t3-tabs.close-pane` |
+| `cmd-shift-h`／`alt-0` | `t3-tabs.home` |
+| `cmd-shift-,`／`alt-,` | `t3-tabs.settings` |
+| `cmd-t`、`ctrl-shift-t`、`alt-t` | `t3-tabs.new`，在 Home 或没有打开的 space 时开 New |
+| `alt-1…9` | `t3-tabs.space:<n>`，不含 Home |
+| `cmd-alt-]`／`[`、`ctrl-shift-pagedown`／`pageup`、`alt-shift-]`／`[` | `t3-tabs.space-next/space-prev` |
+| `cmd-1…9`、`ctrl-1…9` | `t3-tabs.tab:<n>`，显示的标签 |
+| `cmd-shift-]`／`[`、`ctrl-tab/ctrl-shift-tab`、`alt-]`／`[` | `t3-tabs.tab-next/tab-prev`，循环 |
 
 按 Herdr 平台显示键名，非 macOS 的 cmd 是 Super。`cmd-d` 留给 Herdr 分屏。在 Files 或 Review 里，`cmd-t` 打开面板的 `+` 菜单，`cmd-w` 关当前面板标签而不关终端。popup 或对话框持有键盘时，四个关闭键只关这个弹层。
 焦点在 Files 或 Review 时，两个关闭窗格的键只用来收起菜单。要用它们关闭终端窗格，需把焦点移回终端。
@@ -239,10 +239,11 @@ root: row, background=canvas, terminal_menu=t3-menu
 │  │     ├─ home-row: t3-tabs {part:"home"} [40], 可拖窗口
 │  │     └─ home-surface: active tab, background, 无框无标题
 │  └─ status: workspace-status [28,hidden]
-└─ panel: column [weight1,min480,hidden], chrome
+└─ panel: column [px540,min360,hidden], chrome
    ├─ panel-head: t3-chrome {part:"panel"} [40], padding[0,12]
    ├─ panel-body: stack, active=panel-empty
    │  ├─ files: t3-files
+   │  ├─ changes: changes（Herdr 内置）
    │  ├─ panel-empty: t3-chrome {part:"surface-empty"}
    │  └─ review: review [可选]
 floating root: tabs-keys:t3-tabs {part:"keys"}, bottom/end, 不画内容

@@ -144,9 +144,9 @@ export default class Tabs extends View {
         else if (command.startsWith("wake:")) await writeLabel(command.slice("wake:".length), "snoozed", "");
         else if (command.startsWith("unpin:")) this.unpin(command.slice("unpin:".length), cx);
         // The Inbox breadcrumb title's menu (t3-menu).
-        else if (command.startsWith("pin:")) pin(command.slice("pin:".length));
+        else if (command.startsWith("pin:")) this.pinAgent(command.slice("pin:".length), cx);
         else if (command.startsWith("snooze:")) await this.snooze(command.slice("snooze:".length), cx);
-        else if (command.startsWith("unread:")) await this.unread(command.slice("unread:".length));
+        else if (command.startsWith("unread:")) await this.unread(command.slice("unread:".length), cx);
         else if (command === "undo") await this.undo(cx);
         else await this.navigation.handle(command, cx);
       }
@@ -224,15 +224,35 @@ export default class Tabs extends View {
   }
 
   // Mark unread is the Inbox's (docs/adr/0002): puts an idle agent back to Done in place by rolling `herdr.seen` back a turn.
-  async unread(address) {
+  async unread(address, cx) {
     if (sidebarParts(layout()).stack?.active === "lists") return;
     const every = agents(), all = terminals(), a = every.find(a => a.address === address), k = all.find(k => k.address === address);
     if (!a || !k) return;
     const kids = subAgents(every, all)(address), own = ownStatus(a.status, address, all), turn = Number(k.turn);
     if (treeStatus(own, kids) !== "idle" || !(turn > 0)) return;
+    const wasSeen = k.labels?.["herdr.seen"] ?? "";
+    const wasSettled = k.labels?.settled ?? "";
+    const wasSnoozed = k.labels?.snoozed ?? "";
     if (!await writeLabel(address, "herdr.seen", String(turn - 1))) return;
-    if (k.labels?.settled && !await this.unsettle(address, all)) return;
-    if (k.labels?.snoozed) await writeLabel(address, "snoozed", "");
+    if (wasSettled && !await this.unsettle(address, all)) return;
+    if (wasSnoozed) await writeLabel(address, "snoozed", "");
+    if (cx) {
+      rememberNotice("Marked unread", 1, async () => {
+        if (!await writeLabel(address, "herdr.seen", wasSeen || String(turn))) return false;
+        if (wasSettled) await writeLabel(address, "settled", wasSettled);
+        if (Number(wasSnoozed) > Date.now()) await writeLabel(address, "snoozed", wasSnoozed);
+      }, cx);
+    }
+  }
+
+  pinAgent(address, cx) {
+    if (pinList().includes(address)) return;
+    const snoozed = terminals().find(k => k.address === address)?.labels?.snoozed ?? "";
+    pin(address);
+    rememberNotice("Pinned", 1, async () => {
+      unpin([address]);
+      if (Number(snoozed) > Date.now()) await writeLabel(address, "snoozed", snoozed);
+    }, cx);
   }
 
   unpin(address, cx) {

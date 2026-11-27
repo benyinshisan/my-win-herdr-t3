@@ -7,7 +7,7 @@ import { focusRoot } from "./focus.js";
 import { menuKeys, scrollList } from "./list.js";
 import { menuRow, MENU_ROW } from "./menu-row.js";
 
-const CACHE_VER = 4;
+const CACHE_VER = 6;
 
 // T3 contracts/editor.ts; LaunchServices on macOS, where.exe on Windows, which on Linux.
 const EDITORS = [
@@ -21,15 +21,15 @@ const REMOTE_SSH_EDITORS = new Set([
 ]);
 
 const WIN_CLI = {
-  "Visual Studio Code": ["code.cmd", "code.exe"],
-  "Visual Studio Code - Insiders": ["code-insiders.cmd", "code-insiders.exe"],
-  Cursor: ["cursor.cmd", "cursor.exe"],
-  VSCodium: ["codium.cmd", "codium.exe"],
-  Trae: ["trae.cmd", "trae.exe"],
-  Kiro: ["kiro.cmd", "kiro.exe"],
+  "Visual Studio Code": ["code.exe", "code.cmd"],
+  "Visual Studio Code - Insiders": ["code-insiders.exe", "code-insiders.cmd"],
+  Cursor: ["cursor.exe", "cursor.cmd"],
+  VSCodium: ["codium.exe", "codium.cmd"],
+  Trae: ["trae.exe", "trae.cmd"],
+  Kiro: ["kiro.exe", "kiro.cmd"],
   Zed: ["zed.exe", "zed.cmd"],
-  Antigravity: ["antigravity.cmd", "agy.cmd", "antigravity.exe"],
-  Windsurf: ["windsurf.cmd", "windsurf.exe"],
+  Antigravity: ["antigravity.exe", "antigravity.cmd", "agy.cmd"],
+  Windsurf: ["windsurf.exe", "windsurf.cmd"],
   "IntelliJ IDEA": ["idea64.exe", "idea.cmd"],
   Aqua: ["aqua64.exe", "aqua.cmd"],
   CLion: ["clion64.exe", "clion.cmd"],
@@ -100,7 +100,8 @@ export function targetLabel(name, remote = false) {
 async function probeWindowsCommand(candidates) {
   for (const cmd of candidates) {
     const r = await exec("where.exe", [cmd]).catch(() => null);
-    if (r?.code === 0 && r.stdout.trim()) return cmd;
+    const hit = r?.code === 0 ? r.stdout.trim().split(/\r?\n/)[0]?.trim() : "";
+    if (hit) return hit;
   }
   return null;
 }
@@ -147,6 +148,24 @@ async function resolveRemotePath(machine, path) {
   return raw === "~" ? remoteHome : `${remoteHome.replace(/\/$/, "")}/${raw.slice(2)}`;
 }
 
+// Pass batch arguments via delayed-expanded env vars so cmd.exe never parses &, |, ^, %, (, ) in paths.
+function batchLauncherScript(cmd, args) {
+  const quotePs = (s) => `'${s.replace(/['\u2018\u2019\u201a\u201b]/g, "$&$&")}'`;
+  for (const value of [cmd, ...args]) {
+    if (/[\0\r\n"]/.test(value)) throw new Error("Path contains characters that cannot be safely passed to a Windows batch launcher.");
+  }
+  const lines = [`$env:HERDR_CMD = ${quotePs(cmd)}`];
+  const parts = ['"!HERDR_CMD!"'];
+  args.forEach((arg, i) => {
+    const key = `HERDR_ARG_${i}`;
+    lines.push(`[Environment]::SetEnvironmentVariable('${key}', ${quotePs(arg)})`);
+    parts.push(`"!${key}!"`);
+  });
+  lines.push(`& cmd.exe /d /s /v:on /c ${quotePs(`"${parts.join(" ")}"`)}`);
+  lines.push("exit $LASTEXITCODE");
+  return lines.join("; ");
+}
+
 async function launchEditorCli(platform, name, args) {
   const bins = /** @type {any} */ (globalThis).t3OpenInTargets?.bins;
   if (platform === "windows") {
@@ -154,7 +173,7 @@ async function launchEditorCli(platform, name, args) {
     if (!cmd) throw new Error(`${name} CLI not found on PATH.`);
     const isBatch = /\.(cmd|bat)$/i.test(cmd);
     const r = isBatch
-      ? await exec("cmd.exe", ["/d", "/c", cmd, ...args])
+      ? await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", batchLauncherScript(cmd, args)])
       : await exec(cmd, args);
     if (r.code !== 0) throw new Error(r.stderr || `${name} couldn't be opened.`);
     return;

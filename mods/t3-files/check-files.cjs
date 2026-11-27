@@ -12,7 +12,7 @@ const load = (file) => fs.readFileSync(path.join(__dirname, file), "utf8")
   .replace(/^import [^;]*;\r?\n/gm, "").replace(/^export (async function|function|const) /gm, "$1 ").replace(/^export \{[\s\S]*?\};?\s*$/m, "");
 const context = vm.createContext({});
 vm.runInContext([load("color.js"), load("file-tree.js"), load("file-listing.js"), load("model.js"),
-  "globalThis.m = { join, LIST, IGNORED, PROBE, REMOTE_SEARCH, REMOTE_MAX, ancestors, parseListing, parseIgnored, markIgnored, folderEntries, treeRows, terms, narrows, filterPaths, rankPaths, kindOf, languageOf, readProblem, failedRead, ticket, filesRoot };"].join("\n"), context);
+  "globalThis.m = { join, LIST, IGNORED, PROBE, REMOTE_SEARCH, REMOTE_MAX, ancestors, parseListing, parseIgnored, markIgnored, folderEntries, treeRows, terms, narrows, filterPaths, rankPaths, kindOf, languageOf, readProblem, failedRead, ticket, filesRoot, safeRelativePath };"].join("\n"), context);
 const m = context.m;
 const { plain } = kit;
 
@@ -82,6 +82,8 @@ function makePage({ page = "files", spaces = [space("s1", "/r", true)], panes = 
     watchFolder: (p) => new Promise((resolve, reject) => w.watchers.push({ path: p, task: running, resolve, reject })),
     nextCommand: () => commands.length ? Promise.resolve(commands.shift()) : new Promise((r) => { wake = r; }),
     fs: { unlink: async (...args) => { if (appDir) fs.unlinkSync(...args); },
+      rm: async (...args) => { if (appDir) fs.rmSync(...args); },
+      copyFile: async (src, dest) => { w.ran.push({ line: `copyFile ${src} ${dest}`, cwd: "", on: null }); w.onCopy?.(src, dest); if (appDir) fs.copyFileSync(src, dest); },
       mkdir: async (...args) => { if (appDir) fs.mkdirSync(...args); },
       writeFile: async (...args) => { if (appDir) fs.writeFileSync(...args); } },
     Buffer,
@@ -581,8 +583,9 @@ async function imagePreview(machine) {
     const { view, cx, w, tick, send, settle } = makePage({ appDir, clock: { now: () => 100000 },
       spaces: [space("s1", tmp, true, machine)], listing: new Map([[tmp, `f\0${source}\0`]]) });
     const attempts = [];
+    w.onCopy = (src, dest) => attempts.push({ cmd: "copyFile", args: [src, dest], on: null });
     w.runExec = (cmd, args, { on }) => {
-      if (cmd !== "cp" && !(on === machine && machine && (cmd === "base64" || cmd === "sh" && args.at(-1) === sourcePath))) return;
+      if (cmd !== "cp" && !(on === machine && machine && (cmd === "base64" || cmd === "sh" && args.at(-1) && path.resolve(args.at(-1)) === path.resolve(sourcePath)))) return;
       const probe = cmd === "sh" && args[1] === m.PROBE;
       if (!probe) attempts.push({ cmd, args, on });
       try { return { code: 0, stdout: execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) }; }
@@ -600,7 +603,7 @@ async function imagePreview(machine) {
     if (machine) {
       assert.equal(attempts[0].on, machine);
       assert.equal(attempts[0].cmd, "sh", "the remote image command feeds base64 via shell stdin redirection");
-      assert.equal(attempts[0].args.at(-1), sourcePath, "the path travels as a separate argument");
+      assert.equal(path.resolve(attempts[0].args.at(-1)), path.resolve(sourcePath), "the path travels as a separate argument");
     }
     fs.writeFileSync(sourcePath, drawing("blue"));
     view.current().refreshed -= 10000; await tick();
@@ -673,9 +676,9 @@ async function resources() {
 
   // An image shown is copied once: a refresh leaves it be (picking it again reads it again).
   send("open:p.png"); await settle();
-  assert.ok(ran().includes("cp /r1/p.png " + st("s1").view.image.replace("cache/", "/tmp/none/cache/")), "the image copied");
+  assert.ok(ran().includes("copyFile /r1/p.png " + st("s1").view.image.replace("cache/", "/tmp/none/cache/")), "the image copied");
   st("s1").refreshed -= 5000; await tick();
-  assert.ok(!ran().some((l) => l.startsWith("cp ")), "a refresh copies it no more");
+  assert.ok(!ran().some((l) => l.startsWith("copyFile ") || l.startsWith("cp ")), "a refresh copies it no more");
 
   // Hidden while a folder opens (`src` holds just `d`, which would open with it) or a path is revealed, before the timer
   // has seen it: what comes back is dropped, nothing more is asked, nothing drawn.
@@ -857,7 +860,7 @@ async function idleTick() {
 async function closeKeys() {
   const { view, cx, w, send, settle, shared, ctx } = makePage();
   const keys = require("../../keys.json"), bindings = keys["mod:t3-files"];
-  for (const key of ["cmd-w", "ctrl-alt-shift-x", "cmd-shift-w", "ctrl-alt-x"]) {
+  for (const key of ["cmd-w", "ctrl-shift-w", "cmd-shift-w", "ctrl-shift-x"]) {
     assert.equal(keys["mod:review"][key], bindings[key]?.replace(/^t3-files\./, "review."), `${key} routes to the same close action in Files and Review`);
   }
   shared["t3.panels"] = { s1: { open: true, tabs: [{ id: "files", born: 1 }], active: "files" } };
@@ -867,7 +870,7 @@ async function closeKeys() {
     assert.ok(action?.startsWith("t3-files."), `${key} is handled by Files when it has the keyboard`);
     send(action.slice("t3-files.".length)); await settle();
   };
-  for (const key of ["cmd-shift-w", "ctrl-alt-x", "cmd-w", "ctrl-alt-shift-x"]) {
+  for (const key of ["cmd-shift-w", "ctrl-shift-x", "cmd-w", "ctrl-shift-w"]) {
     const tree = view.tree(view.current(), ctx.theme());
     find(tree, "row-a.js").handlers["on_mouse_down:right"]({}, cx);
     const id = `o${w.overlays.length}`;
@@ -876,7 +879,7 @@ async function closeKeys() {
     assert.equal(shared["t3.panels"].s1.active, "files", `${key} keeps the tab when a menu is open`);
     ctx.menuClosed(id);
   }
-  for (const key of ["cmd-shift-w", "ctrl-alt-x"]) {
+  for (const key of ["cmd-shift-w", "ctrl-shift-x"]) {
     await press(key);
     assert.equal(shared["t3.panels"].s1.active, "files", `${key} leaves the tab alone without a menu`);
   }
@@ -1468,6 +1471,35 @@ async function editorStyleRefresh() {
   await menus();
   await liveRootFollowing();
   await narrowNavCollapse();
+  assert.equal(
+    m.filesRoot({ machine: null, folder: "D:\\herdr-t3" }, "", "d:\\herdr-t3\\mods\\t3-files", "C:\\Users\\shenk"),
+    "D:\\herdr-t3",
+    "keeps Windows project root when terminal moves into a subdirectory",
+  );
+  assert.equal(
+    m.filesRoot({ machine: null, folder: "C:\\Users\\shenk" }, "", "D:\\herdr-t3", "C:\\Users\\shenk"),
+    "D:\\herdr-t3",
+    "follows live cwd when space started at local Windows home",
+  );
+  assert.equal(m.safeRelativePath("/r", "src/a.js"), "src/a.js");
+  assert.equal(m.safeRelativePath("/r", "src/../a.js"), "a.js");
+  assert.equal(m.safeRelativePath("/r", "../etc/passwd"), null);
+  assert.equal(m.safeRelativePath("/r", "a/../../etc/passwd"), null);
+  assert.equal(m.safeRelativePath("/r", "/etc/passwd"), null);
+  assert.equal(m.safeRelativePath("/r", "a.js\0.png"), null);
+  assert.equal(m.safeRelativePath("D:\\herdr-t3", "..\\secret.txt"), null);
+  assert.equal(m.safeRelativePath("D:\\herdr-t3", "C:\\Windows\\win.ini"), null);
+  assert.equal(m.safeRelativePath("D:\\herdr-t3", "mods\\t3-files\\main.js"), "mods/t3-files/main.js");
+  {
+    const { view, cx, w, settle, send } = makePage();
+    view.render(cx); await settle();
+    const beforeReads = w.read.length;
+    send("open:../secret.txt"); await settle();
+    send("pick:a/../../etc/passwd"); await settle();
+    send("open:/etc/passwd"); await settle();
+    assert.equal(view.current().file, null, "traversal open/pick commands do not select a file");
+    assert.equal(w.read.length, beforeReads, "traversal open/pick commands never read outside root");
+  }
   await editorStyleRefresh();
   console.log("t3-files checks passed");
 })().catch((e) => { console.error(e); process.exit(1); });

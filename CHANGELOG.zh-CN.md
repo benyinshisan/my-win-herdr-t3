@@ -2,6 +2,15 @@
 
 [English](CHANGELOG.md) · 中文
 
+## 2026-11-27
+
+- **Windows 本机与 Remote-SSH 支持**：详情（Details）与 Files 的 `Open in` 现支持通过 `where.exe` 探测 Windows 本机编辑器（Explorer、VS Code、Cursor、Zed、JetBrains 等），并在远程主机 Space 上通过 `--remote ssh-remote+<target> <remotePath>` 在本机打开，本地与远程偏好分开保存（`t3.openTarget`／`t3.openTargetRemote`）。同时将 Files、Actions、Settings、New、窗格标题栏与 Spaces 中依赖 POSIX 命令的路径补齐为跨平台 Windows 实现。
+- **接入内置 Changes 面板（`alt-g`）**：在 `panel-body` 中新增 Herdr 自带的 `changes` 面板（与 Files 及可选 Review 并列），本机与远程 Git 仓库均可直接查看变更、行级 Diff 与提交。
+- **Windows 友好快捷键与设置页 Shortcuts 指南**：`keys.json` 将易冲突的 `ctrl-alt-*` 替代键调整为 `alt-*`／`ctrl-shift-*`；`shared/tip.js` 新增 `keyMap()`；布局设置（`t3-chrome`）新增 **Shortcuts** 分页，初始化时一次性读取当前平台键位并动态标注未安装的可选扩展。
+- **安全加固（#3）**：修复 `shared/open-in.js` 在 Windows 启动 `.cmd`/`.bat` 时的命令注入风险（优先 `.exe`，批处理参数经延迟展开环境变量隔离传递而非直传 `cmd.exe /c`）；为 `t3-files` 的 `open:<path>`／`pick:<path>`／`loadPreview` 增加 `safeRelativePath()` 路径穿越校验。
+- **Undo 与一致性整理（#4、#8）**：为 Pin（菜单与 Agents 列表）和 Mark unread 补齐 Undo 提示（撤销恢复 `herdr.seen`、`settled` 与未过期的 `snoozed`），统一 Inbox 取消置顶文案为 `"Unpin"`，并将 `shared/` 检查与 `mods/` 检查解耦。
+- **Windows 同步脚本对齐（#6）与 Demo 脚本加固（#7）**：`scripts/sync-win.ps1` 补齐共享图标同步、已安装 `extras/mods/*` 更新（及 `-IncludeExtras` 开关）、`keys.json` 按键位粒度合并且保留用户自定义键与仓库专属分区、缺目录即报错；`scripts/demo/repos.sh` 增加浅克隆补全与容错回退。
+
 ## 2026-11-26
 
 - space 较多时，Lists 侧栏不再大约每分钟出现一次「This view could not be re-rendered … interrupted」（#16）。项目图标改为每台机器用一条命令查找，不再每个 space 两条以上。Herdr 0.1.18 起 mod 启动的每条命令都会让整个应用 fork 一次，这些命令集中出现时，Spaces 列表会超出绘制时限。

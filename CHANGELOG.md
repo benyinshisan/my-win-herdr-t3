@@ -2,6 +2,15 @@
 
 English · [中文](CHANGELOG.zh-CN.md)
 
+## 2026-11-27
+
+- **Windows local & Remote-SSH support**: `Open in` (Details and Files) now discovers Windows local apps (Explorer, VS Code, Cursor, Zed, JetBrains, etc.) via `where.exe` and opens remote SSH spaces locally with `--remote ssh-remote+<target> <remotePath>`, keeping separate local/remote preferences (`t3.openTarget` / `t3.openTargetRemote`). Replaced macOS/POSIX-only commands in Files, Actions, Settings, New, pane headers and Spaces with cross-platform Windows equivalents.
+- **Built-in Changes panel (`alt-g`)**: Added Herdr's shipped `changes` mod to `panel-body` alongside Files (and optional Review), supporting Git status, line diffs and commits for both local and remote spaces.
+- **Windows-friendly keymap & Settings Shortcuts tab**: Replaced conflicting `ctrl-alt-*` alternatives with `alt-*` / `ctrl-shift-*` in `keys.json`, added `keyMap()` in `shared/tip.js`, and added a **Shortcuts** section in Layout Settings (`t3-chrome`) that renders live platform bindings once on init and marks uninstalled optional extensions.
+- **Security hardening (#3)**: Hardened Windows `.cmd`/`.bat` editor launches in `shared/open-in.js` (preferring `.exe` over `.cmd` and isolating batch arguments in delayed-expanded environment variables instead of raw `cmd.exe /c` args), and guarded `t3-files.open:<path>` / `pick:<path>` / `loadPreview` against path traversal via `safeRelativePath()`.
+- **Undo & UI consistency (#4, #8)**: Added Undo notices for Pin (from menus and Agents list) and Mark unread (restoring `herdr.seen`, `settled` and live `snoozed`), unified Inbox's `"Unpin"` label with Agents and menus, and isolated `shared/` checks from `mods/`.
+- **Windows sync script parity (#6) & demo resilience (#7)**: Updated `scripts/sync-win.ps1` to sync all shared icon trees/files, support installed `extras/mods/*` (plus `-IncludeExtras`), merge `keys.json` per-key without dropping user bindings or repo-only sections, and fail fast on missing targets. Hardened `scripts/demo/repos.sh` against shallow-clone drift.
+
 ## 2026-11-26
 
 - With many spaces, the Lists sidebar no longer shows "This view could not be re-rendered … interrupted" about once a minute (#16). Project icons are now looked up with one command per machine, not two or more per space. Since Herdr 0.1.18 every command a mod starts forks the whole app, and a burst of them made the Spaces list miss its render limit.

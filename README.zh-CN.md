@@ -22,14 +22,14 @@
 - **Home**：收起正在看的 agent 后，回到一个安静的页面，不会自动跳到下一张卡片。下一步看什么由你决定。也可以在设置（`cmd-shift-,`）里改成跳到下一张卡片，或者把 Home 换成终端或你自己的 mod。
 - **同一个名字，同一套标记**：卡片、列表、标签和窗格标题用同样的方式给终端取名，卡片、列表和标签共用同一套状态标记。
 - **跳转**（`cmd-p`）：按名字跳到任何窗格，agent 和普通程序都行。最近访问顺序变化时，Enter 仍跳到你选中的窗格。
-- **Clean up**（`cmd-shift-r`／`ctrl-alt-r`，或侧栏底栏的垃圾桶图标）不离开 Inbox 回收用完的终端：**Settled**（已 Settle 的 agent）和 **Idle shells**（空闲 shell）各自独立折叠，可分组、逐行或一键关掉；所在 space 已没有在工作的 agent、却还在运行的程序各是一张卡片，可以跳过去或点 **Stop** 停掉。
+- **Clean up**（`cmd-shift-r`／`alt-r`，或侧栏底栏的垃圾桶图标）不离开 Inbox 回收用完的终端：**Settled**（已 Settle 的 agent）和 **Idle shells**（空闲 shell）各自独立折叠，可分组、逐行或一键关掉；所在 space 已没有在工作的 agent、却还在运行的程序各是一张卡片，可以跳过去或点 **Stop** 停掉。
 - **New** 先列出打开的 space，再列出记住的项目。项目的最后一个终端关闭后仍可选中，在原来的机器和目录重新打开；不再需要的记住项目可点 `×` 或按 `ctrl-d` 移除。
 - **详情**（`cmd-shift-b`）：locked 电脑／目录、Open in、全局 Actions，下面的 Review 行一点就显示 Review，箭头选范围。已装T3编辑器（含VSCodium／JetBrains）与Files共用偏好，菜单只选择，主按钮才打开；右键卡片可选择显示哪些项。
 - **窄标签、带框窗格**，照 T3 Code 的外观。在 Inbox 下，点标签栏面包屑里的 space 名打开菜单，可新建标签页或直接切到当前 space 下的其他 agent、子 agent 和终端程序。
 - **子 agent 菜单**：数量入口只打开原顺序的树；点行或方向键加 Enter 来 peek，右键打开侧栏同一份 agent 菜单，含 Send back、Copy address。每行用 Agents 行同样的标记：空闲显示闲了多久，Failed 是红色，完成圆点看过就消失。
 - **其他机器**：它们的 space 按机器分组，Inbox 卡片带机器标记；Lists 中悬停 Agents 行查看机器名。
 - **断连警告**：机器上的 agent 会在断开后停止时，机器标题显示警告；点它打开 Herdr 的修复说明，不自动执行提权命令。
-- **Files**：照 T3 的只读文件树，与 Review 的同一种，每文件一个标签。搜索仍是树，目录面包屑保留返回路径，Preview／Code 切换时头部控件固定占位。隐藏保留，关闭释放；大树取消过时展开，只画可见行。 可把文件或文件夹行拖进终端插入路径，不按 Enter；跨机器复制与拒绝遵循 Herdr 的规则，菜单里的 Insert into terminal 保留。
+- **Files 与 Changes**：Files 照 T3 的只读文件树，与 Review 的同一种，每文件一个标签。搜索仍是树，目录面包屑保留返回路径，Preview／Code 切换时头部控件固定占位。隐藏保留，关闭释放；大树取消过时展开，只画可见行。可把文件或文件夹行拖进终端插入路径，不按 Enter；跨机器复制与拒绝遵循 Herdr 的规则，菜单里的 Insert into terminal 保留。**Changes**（`alt-g`）在 space 面板内挂载 Herdr 自带的 Git 变更／Diff／提交视图，本机与远程主机均可用。
 - **Review**（可选）：每 space 最多一个可关闭标签，独立保留范围和阅读位置；切换保留，关闭重加回默认范围。文件／文件夹行可拖进终端或用 Files 同一份右键菜单；已删除文件只能 Copy path、不能拖动，子组行两者都没有。右键不改当前文件和已看勾选。
 
 每项的详细说明见[使用指南](docs/user/guide.zh-CN.md)。
@@ -59,12 +59,13 @@
 | `cmd-shift-s` | Settle 当前查看的 agent 并回到 Home，已 Settle 的则取回 |
 | `cmd-]` / `cmd-[` | 按侧栏的顺序到下一个或上一个 agent |
 | `cmd-p` | 跳到任一窗格 |
-| `cmd-shift-r`／`ctrl-alt-r` | 打开 Clean up |
-| `cmd-shift-h` | 回到 Home |
-| `cmd-shift-,` | 布局的设置 |
-| `cmd-alt-b` | 打开或关闭 space 面板，停在上次的页面 |
-| `cmd-shift-g` | 打开 Review；面板正显示 Review 时关闭面板（Review 扩展） |
-| `cmd-t` | 在当前位置新建标签；在 Home 时先选 space |
+| `cmd-shift-r`／`alt-r` | 打开 Clean up |
+| `cmd-shift-h`／`alt-0` | 回到 Home |
+| `cmd-shift-,`／`alt-,` | 布局的设置（Home、Sidebar、Shortcuts） |
+| `cmd-alt-b`／`alt-b` | 打开或关闭 space 面板，停在上次的页面 |
+| `alt-g` | 打开 Changes；面板正显示 Changes 时关闭面板 |
+| `cmd-shift-g`／`alt-shift-g` | 打开 Review；面板正显示 Review 时关闭面板（Review 扩展） |
+| `cmd-t`／`ctrl-shift-t`／`alt-t` | 在当前位置新建标签；在 Home 时先选 space |
 
 完整列表见[快捷键](docs/user/guide.zh-CN.md#快捷键)。
 

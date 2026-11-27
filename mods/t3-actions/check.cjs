@@ -1157,7 +1157,10 @@ delete state["t3-tabs.compact"];
   execCalls.length = 0;
   fire(find(localDet.render(), "details-finder"), "on_click", {}, cx);
   await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual(plain(execCalls.at(-1)), ["cmd.exe", ["/d", "/c", "code.cmd", "C:\\Users\\shenk\\repo"], null], "local VS Code opens Windows folder locally");
+  const localLaunch = plain(execCalls.at(-1));
+  assert.equal(localLaunch[0], "powershell.exe", "local VS Code (.cmd) uses safe PowerShell batch launcher");
+  assert.ok(localLaunch[1][3].includes("$env:HERDR_CMD = 'C:\\VSCode\\bin\\code.cmd'") && localLaunch[1][3].includes("SetEnvironmentVariable('HERDR_ARG_0', 'C:\\Users\\shenk\\repo')"), "local VS Code opens Windows folder locally");
+  assert.equal(localLaunch[2], null);
 
   // B) Windows Remote space (10.126.126.1)
   env.spaces = () => [{ id: "s-rem", active: true, machine: "10.126.126.1", folder: "", tabs: [{ id: "t-rem", active: true }] }];
@@ -1183,11 +1186,16 @@ delete state["t3-tabs.compact"];
   execCalls.length = 0;
   fire(find(remDet.render(), "details-finder"), "on_click", {}, cx);
   await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual(
-    plain(execCalls.at(-1)),
-    ["cmd.exe", ["/d", "/c", "cursor.cmd", "--remote", "ssh-remote+cgzzzz@10.126.126.1", "/mnt/kuorong/workplace/app"], null],
+  const remLaunch = plain(execCalls.at(-1));
+  assert.equal(remLaunch[0], "powershell.exe", "remote Cursor (.cmd) launches locally via safe batch launcher");
+  assert.ok(
+    remLaunch[1][3].includes("$env:HERDR_CMD = 'C:\\Cursor\\bin\\cursor.cmd'")
+      && remLaunch[1][3].includes("SetEnvironmentVariable('HERDR_ARG_0', '--remote')")
+      && remLaunch[1][3].includes("SetEnvironmentVariable('HERDR_ARG_1', 'ssh-remote+cgzzzz@10.126.126.1')")
+      && remLaunch[1][3].includes("SetEnvironmentVariable('HERDR_ARG_2', '/mnt/kuorong/workplace/app')"),
     "remote Cursor launches locally with --remote ssh-remote+<target> <remotePath>"
   );
+  assert.equal(remLaunch[2], null);
 
   // C) Remote when no SSH editor is installed -> Open in locked with clear reason
   env.exec = async (command) => ({ code: command === "where.exe" ? 1 : 0, stdout: "", stderr: "" });

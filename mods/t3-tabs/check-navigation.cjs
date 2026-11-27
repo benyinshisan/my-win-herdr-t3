@@ -602,12 +602,26 @@ async function checkUnread() {
     focus("t0");
     await send("unread:t0");
     assert.deepEqual(did(), [["t0 herdr.seen=1"], []], "in-view agent marks unread in place without navigating Home or to the next card");
-    assert.equal(f.timers.length, 0, "no timers needed");
+    assert.equal(f.state["t3.notice"]?.action, "Marked unread", "Mark unread offers an Undo notice");
+    await send("undo");
+    assert.deepEqual(did(), [["t0 herdr.seen=2"], []], "Undo restores herdr.seen");
 
     k.labels = { "herdr.seen": "2", settled: "1:2", snoozed: "1" };
     await send("unread:t0");
     assert.deepEqual(did(), [["t0 herdr.seen=1", "t0 settled=", "t0 snoozed="], []], "in-view settled/snoozed agent clears labels in place");
     assert.ok(f.state["t3-tabs.unsettled"]?.t0 > 0, "KEY.unsettled updated when settled cleared");
+    await send("undo");
+    assert.deepEqual(did(), [["t0 herdr.seen=2", "t0 settled=1:2"], []], "Undo restores settled and skips expired snooze");
+
+    // Pin offers Undo and restores any live snooze it cleared.
+    k.labels = { snoozed: String(Date.now() + 600000) };
+    await send("pin:t0");
+    assert.deepEqual(plain(f.state["t3.pins"]), ["t0"]);
+    assert.equal(f.state["t3.notice"]?.action, "Pinned", "Pin offers an Undo notice");
+    assert.deepEqual(did(), [["t0 snoozed="], []]);
+    await send("undo");
+    assert.deepEqual(plain(f.state["t3.pins"]), [], "Undo removes the pin");
+    assert.deepEqual(did(), [[`t0 snoozed=${k.labels.snoozed}`], []], "Undo restores live snooze cleared by Pin");
 
     // Failed herdr.seen write stops before touching settled, KEY.unsettled or snoozed.
     const fail = setup();

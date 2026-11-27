@@ -46,7 +46,7 @@ export function inboxRowView(view, t, model, actions, drag) {
   const pin = (a, ghost) => {
     if (ghost) return h_flex().size(16).flex_none().items_center().justify_center()
       .child(svg("mods/t3-inbox/icons/pin.svg").size(12).text_color(t.dim));
-    const id = `unpin-${a.address}`, label = "Unpin agent", hot = view.hot === id || within(view, [id]);
+    const id = `unpin-${a.address}`, label = "Unpin", hot = view.hot === id || within(view, [id]);
     const el = button(t, id, { size: "tiny", surface: "row", label, hot,
       icon: hot ? "mods/t3-inbox/icons/pin-off.svg" : "mods/t3-inbox/icons/pin.svg" })
       .on_hover(glow(view, id)).on_mouse_down("left", (_e, cx) => cx.stop_propagation())

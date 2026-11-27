@@ -100,13 +100,38 @@ function load({ platform = "macos", installed = new Set(), bins = {}, machines =
     assert.equal(await context.openTarget("Explorer", "C:/Users/shenk/my project/a.js", () => true, { reveal: true }), "Explorer");
     assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["explorer.exe", ["/select,C:\\Users\\shenk\\my project\\a.js"], null]);
 
-    // VS Code (.cmd) runs via cmd.exe /d /c code.cmd locally (no `on` option).
+    // VS Code (.cmd) runs via PowerShell + delayed-expanded cmd.exe env vars using the full path from where.exe (so %~dp0 resolves).
     assert.equal(await context.openTarget("Visual Studio Code", "C:/Users/shenk/my project"), "Visual Studio Code");
-    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["cmd.exe", ["/d", "/c", "code.cmd", "C:\\Users\\shenk\\my project"], null]);
+    assert.equal(calls.at(-1)[0], "powershell.exe");
+    assert.deepEqual(Array.from(calls.at(-1)[1].slice(0, 3)), ["-NoProfile", "-NonInteractive", "-Command"]);
+    assert.ok(calls.at(-1)[1][3].includes("$env:HERDR_CMD = 'C:\\Users\\shenk\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd'"));
+    assert.ok(calls.at(-1)[1][3].includes("SetEnvironmentVariable('HERDR_ARG_0', 'C:\\Users\\shenk\\my project')"));
+    assert.ok(calls.at(-1)[1][3].includes("& cmd.exe /d /s /v:on /c"));
+    assert.equal(calls.at(-1)[2], undefined);
+
+    // Shell metacharacters in NTFS folder names stay isolated inside single-quoted env vars, never raw cmd.exe args.
+    const metaPath = "C:/work/a&whoami|calc^%TEMP%(1)";
+    assert.equal(await context.openTarget("Visual Studio Code", metaPath), "Visual Studio Code");
+    assert.equal(calls.at(-1)[0], "powershell.exe");
+    assert.ok(calls.at(-1)[1][3].includes("SetEnvironmentVariable('HERDR_ARG_0', 'C:\\work\\a&whoami|calc^%TEMP%(1)')"));
+    assert.ok(!calls.some(([cmd]) => cmd === "cmd.exe"), "never invokes cmd.exe directly with raw args");
+
+    // Control characters / quotes unsafe for batch expansion are rejected before spawning.
+    await assert.rejects(() => context.openTarget("Visual Studio Code", 'C:/work/a"&whoami'), /batch launcher/i);
+    await assert.rejects(() => context.openTarget("Visual Studio Code", "C:/work/a\nwhoami"), /batch launcher/i);
+
+    // When both .exe and .cmd exist on Windows, .exe is preferred directly without cmd/powershell wrapper.
+    const preferExe = load({
+      platform: "windows",
+      bins: { "code.exe": "C:\\VSCode\\code.exe", "code.cmd": "C:\\VSCode\\bin\\code.cmd" },
+    });
+    await preferExe.context.installedTargets();
+    assert.equal(await preferExe.context.openTarget("Visual Studio Code", "C:/work/a&b"), "Visual Studio Code");
+    assert.deepEqual(JSON.parse(JSON.stringify(preferExe.calls.at(-1))), ["C:\\VSCode\\code.exe", ["C:\\work\\a&b"], null]);
 
     // Zed (.exe) runs directly without cmd.exe wrapper.
     assert.equal(await context.openTarget("Zed", "C:/repo"), "Zed");
-    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["zed.exe", ["C:\\repo"], null]);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["C:\\Users\\shenk\\AppData\\Local\\Programs\\Zed\\zed.exe", ["C:\\repo"], null]);
 
     // Unknown app falls back to Explorer.
     assert.equal(await context.openTarget("NotAnEditor", "C:/repo"), "Explorer");
@@ -142,11 +167,12 @@ function load({ platform = "macos", installed = new Set(), bins = {}, machines =
       "Visual Studio Code"
     );
     const launchCall = calls.at(-1);
-    assert.deepEqual(
-      JSON.parse(JSON.stringify(launchCall)),
-      ["cmd.exe", ["/d", "/c", "code.cmd", "--remote", "ssh-remote+cgzzzz@10.126.126.1", "/mnt/kuorong/workplace/slay-the-spire-myself"], null],
-      "remote VS Code runs locally with Remote-SSH target (no `on` option)"
-    );
+    assert.equal(launchCall[0], "powershell.exe", "remote VS Code (.cmd) runs locally via safe batch launcher");
+    assert.equal(launchCall[2], undefined, "no remote `on` option");
+    assert.ok(launchCall[1][3].includes("$env:HERDR_CMD = 'C:\\VSCode\\bin\\code.cmd'"));
+    assert.ok(launchCall[1][3].includes("SetEnvironmentVariable('HERDR_ARG_0', '--remote')"));
+    assert.ok(launchCall[1][3].includes("SetEnvironmentVariable('HERDR_ARG_1', 'ssh-remote+cgzzzz@10.126.126.1')"));
+    assert.ok(launchCall[1][3].includes("SetEnvironmentVariable('HERDR_ARG_2', '/mnt/kuorong/workplace/slay-the-spire-myself')"));
 
     // Passing Explorer remotely falls back to Visual Studio Code and expands ~/work on the remote machine.
     assert.equal(await context.openTarget("Explorer", "~/work", () => true, { machine: "10.126.126.1" }), "Visual Studio Code");
@@ -154,10 +180,8 @@ function load({ platform = "macos", installed = new Set(), bins = {}, machines =
       calls.some(([cmd, args, opts]) => cmd === "sh" && args[1]?.includes("$HOME") && opts?.on === "10.126.126.1"),
       "expands remote ~ on the remote machine"
     );
-    assert.deepEqual(
-      JSON.parse(JSON.stringify(calls.at(-1))),
-      ["cmd.exe", ["/d", "/c", "code.cmd", "--remote", "ssh-remote+cgzzzz@10.126.126.1", "/home/cgzzzz/work"], null]
-    );
+    assert.equal(calls.at(-1)[0], "powershell.exe");
+    assert.ok(calls.at(-1)[1][3].includes("SetEnvironmentVariable('HERDR_ARG_2', '/home/cgzzzz/work')"));
 
     // Source invalidation during remote open cancels launch.
     let alive = true;
@@ -168,7 +192,7 @@ function load({ platform = "macos", installed = new Set(), bins = {}, machines =
       return ok;
     }, { machine: "10.126.126.1" });
     assert.equal(aborted, null, "stale source cancels remote launch after async probe");
-    assert.ok(!calls.slice(beforeAbort).some(([cmd]) => cmd === "cmd.exe"), "no editor launched after source went stale");
+    assert.ok(!calls.slice(beforeAbort).some(([cmd]) => cmd === "powershell.exe" || cmd === "cmd.exe"), "no editor launched after source went stale");
 
     // No Remote-SSH editors installed -> clear error.
     const noEditors = load({ platform: "windows", bins: { "zed.exe": "C:\\Zed\\zed.exe" } });

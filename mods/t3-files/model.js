@@ -23,6 +23,30 @@ const insidePath = (child, parent) => {
 };
 
 /**
+ * Normalizes a relative path inside `root`, rejecting absolute paths, NUL bytes, and any `..` escaping `root`.
+ * Returns the canonical relative path (using `/`), or null if invalid or outside `root`.
+ */
+export function safeRelativePath(root, raw) {
+  if (!root || typeof raw !== "string" || !raw || raw.includes("\0")) return null;
+  const win = /^[a-zA-Z]:/.test(root) || /^\\\\/.test(root);
+  if (raw.startsWith("/") || (win && (raw.startsWith("\\") || /^[a-zA-Z]:/.test(raw)))) return null;
+  const parts = win ? raw.split(/[\\/]/) : raw.split("/");
+  const stack = [];
+  for (const part of parts) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (!stack.length) return null;
+      stack.pop();
+    } else {
+      stack.push(part);
+    }
+  }
+  if (!stack.length) return null;
+  const rel = stack.join("/");
+  return insidePath(join(root, rel), root) ? rel : null;
+}
+
+/**
  * The folder Files roots its tree at: keep a non-home `sp.folder` while the space's live terminal cwd stays inside it,
  * else keep the previous non-home anchor (`prevRoot`) while live stays inside it (e.g. started in `~`, then `cd ~/repo/src`),
  * else follow `live || sp.folder || ""`. Remote spaces never compare against local `homeDir`.

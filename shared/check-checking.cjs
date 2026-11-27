@@ -20,12 +20,14 @@ async function check(checking) {
     hc: async (...args) => { effects.push(["hc", ...args]); return { code: 0, stdout: '{"machines":[]}' }; },
     readTextFile: async () => '{"titlebar":"none","traffic_lights":[16,12]}',
     writeTextFile: async (...args) => effects.push(["write", ...args]), notify() {},
+    fs: { rm: async (...args) => effects.push(["rm", ...args]) },
     reviewRepo: async () => { effects.push(["review"]); return {}; },
     setShared() {},
     workFolder: () => "/repo", spaces: () => [{ id: "s", active: true }],
     stopsInit(v) { v.fs = {}; }, navOpen: () => true, nextCommand: () => new Promise(() => {}),
     InputState: { new: () => ({ on() {}, focus() {} }) },
     KEY: {}, MENU_ROW: 28, propsLit: () => -1, knownTargets: () => null, installedTargets: async () => ["Finder"],
+    defaultTarget: () => "Finder", supportsOpenIn: () => true, remoteTargets: () => [], resolveMachineTarget: async (m) => m, safeRelativePath: (_r, p) => p,
     prefetchRange: () => effects.push(["prefetch"]),
     LIST: "list", join: (root, rel) => `${root}/${rel}`, parseListing: () => [],
     focused: () => ({}), panes: () => [], readReview: async () => { effects.push(["review counts"]); return null; },
@@ -83,7 +85,7 @@ async function check(checking) {
   await new Promise(r => setImmediate(r));
   if (checking) assert.deepEqual(effects, [], "checking must not execute commands or write files");
   else {
-    assert.ok(effects.some(([kind, cmd, args]) => kind === "exec" && cmd === "rm" && args.includes("/app/cache/t3-files")));
+    assert.ok(effects.some(([kind, target]) => kind === "rm" && target === "/app/cache/t3-files"));
     assert.ok(effects.some(([kind, cmd, args]) => kind === "exec" && cmd === "rm" && args.includes("/app/asciicn-wallpaper/.preview")));
     assert.ok(effects.some(([kind, file]) => kind === "write" && file === "/home/.cache/herdr-app-theme.json"));
     assert.ok(effects.some(([kind]) => kind === "hc"));

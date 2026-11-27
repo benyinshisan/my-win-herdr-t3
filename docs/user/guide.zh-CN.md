@@ -17,7 +17,7 @@
 - 点 Inbox 或 Lists 侧栏的 New tab in… 打开 **New**。上方是已打开的 **Spaces**，下方以 `Projects` 标题列出记住的项目：选已打开的 space 就在其中新建标签，选记住的项目则在原来的机器和目录重新打开。项目 space 最后一个终端关闭后，New 仍会记住它（未命名的本机 `~` 临时 space 不会记入）；不再需要的记住项目（含离线远程机记录）可点行尾 `×` 或高亮后按 `ctrl-d` 移除，弹窗保持打开。本机目录已删除的条目会标出 `· Folder not found` 并在点选（或在其他入口往该 space 新建标签）时弹出提示；点选离线远程机的记住项目会提示该机器不可用。标签栏的 `+`、Inbox 面包屑的 space 菜单里的 New tab，以及 `cmd-t` 都会在当前 space 打开终端标签。在 Home，或没有打开的 space 时，按 `cmd-t` 则打开 New。机器多于一台时，侧栏的 New space 会先问建在哪台。`cmd-n` 直接用当前 space 的机器。在终端里启动 agent。
 - **Home**：Settle 或 Snooze 当前查看的 agent 后，回到一个安静的固定位置，不再跳到下一张卡片，下一步看什么由你决定。想继续跳到下一张，或者把 Home 换成终端或别的 mod，见下面的设置。用这里的按钮或 `cmd-]`、`cmd-p`、`cmd-t` 决定下一步，Undo 能带回刚才的 agent。`cmd-shift-h` 或侧栏左上角的 Herdr logo 可随时进入。它不占 space 序号。它只放一样东西（页面、终端或 mod），没有窗格标题栏：不能 split 也不能关，agent 也不会留在里面。Home 是页面或 mod 时，侧栏右边一直到窗口顶边都是 Home，壁纸的图连顶行下面也铺上。Home 是终端时仍带框；侧栏显示时，它上面的空标签栏会收起。
 - **跳转**（`cmd-p`）：每个窗格一行，agent 和程序都在，名字和图标与窗格标题相同（标签名只有你命名过才算），所以输入 `lazygit` 就能直接跳到那个窗格，不管它旁边有没有 agent、在哪个 space。最近待过的窗格排在最前，越近越前，不管当时是怎么切过去的，所以 `cmd-p`、回车就回到刚才所在的窗格；你所在的窗格排最后。输入时，名字匹配的排在只靠目录或 space 匹配的前面。
-- **Clean up**（`cmd-shift-r`／`ctrl-alt-r`，或侧栏底栏的垃圾桶图标）不离开 Inbox，回收用完的终端。**Settled**（当前标签之外已 Settle 的顶层 agent）和 **Idle shells**（停在提示符的空 shell）各自独立折叠，写明有几个、哪些 space 随之关闭，头部右端固定带分组 **Close**；展开可看到每条的程序或终端图标，点行跳过去，点右端固定 **Close**（或高亮后按 `ctrl-d`）当场关掉单条；两组都有时底部提供一键 **Close all**，仅有一组时为 **Close**。**Left behind**：所在 space 已经没有在工作的 agent、却还在运行的程序，例如项目做完后忘掉的 `bun dev`。每个是一张卡片，写明所在 space、进程和右端固定的 **Stop** 按钮：点卡片跳过去，点 **Stop**（或按 `ctrl-d`）当场停掉，不再二次确认。还有 agent 在工作的 space 里的程序，以及你正在的 space 里的程序，算在用，不会出现。数量随关闭实时更新，关闭前逐个复查。没有可清理的东西时，会弹出提示。关掉的 space 仍留在 New 里。要回到别的终端用 Go to：输入 space 名就会列出它的窗格。
+- **Clean up**（`cmd-shift-r`／`alt-r`，或侧栏底栏的垃圾桶图标）不离开 Inbox，回收用完的终端。**Settled**（当前标签之外已 Settle 的顶层 agent）和 **Idle shells**（停在提示符的空 shell）各自独立折叠，写明有几个、哪些 space 随之关闭，头部右端固定带分组 **Close**；展开可看到每条的程序或终端图标，点行跳过去，点右端固定 **Close**（或高亮后按 `ctrl-d`）当场关掉单条；两组都有时底部提供一键 **Close all**，仅有一组时为 **Close**。**Left behind**：所在 space 已经没有在工作的 agent、却还在运行的程序，例如项目做完后忘掉的 `bun dev`。每个是一张卡片，写明所在 space、进程和右端固定的 **Stop** 按钮：点卡片跳过去，点 **Stop**（或按 `ctrl-d`）当场停掉，不再二次确认。还有 agent 在工作的 space 里的程序，以及你正在的 space 里的程序，算在用，不会出现。数量随关闭实时更新，关闭前逐个复查。没有可清理的东西时，会弹出提示。关掉的 space 仍留在 New 里。要回到别的终端用 Go to：输入 space 名就会列出它的窗格。
 - **详情和 Actions**：square-menu 按钮或 `cmd-shift-b` 打开详情，一个不改终端尺寸的 popup。再点按钮或按 Escape 关闭；换 space、标签或终端时它会关掉并提示。
   - 第一行是所在的机器：悬停 folder 图标看目录，整行右键复制路径。
   - **Open in**：主半边用 Finder 或上次选的已装 T3 编辑器（Cursor、Trae、Kiro、VS Code／Insiders／VSCodium、Zed、Antigravity 和 JetBrains）打开目录；箭头只选用哪个，和 Files 共用。选的编辑器卸载了就回到 Finder；远程 space 上说明为什么不可用。
@@ -51,45 +51,47 @@ Insert 拒绝包含控制字符的路径；可改用 Copy path。
 - **侧栏**：`cmd-shift-l` 或设置里的 Sidebar shows 切 Lists 和 Inbox；侧栏隐藏时只有设置能切，和 T3 一样，这时侧栏快捷键不起作用。窗口按钮后面的按钮或 `cmd-b` 隐藏侧栏；隐藏后这个按钮留在原处，点它把侧栏找回来；和 T3 一样，旁边不再放别的，回 Home 用 `cmd-shift-h`。隐藏期间，不管在 Home 还是别处，布局都不显示 agent 在做什么：有 agent 需要你时，Herdr 自己的通知照样会告诉你；把侧栏找回来就能看到全部。`cmd-shift-b` 打开详情。
 - **打开菜单的按钮**：详情、面板 `+`、子 agent 计数、排序、New space、New tab in… 等按钮在菜单或弹层开着时保持按下，提示不会盖在上面；再点一次就关闭。
 - **Inbox**：鼠标移到已结束的卡片上，点 `✓ Settle` 收起；有新工作时它会自己回来，也可以点那一行的撤销箭头拿回来。`cmd-shift-s`（隐藏侧栏时也能用，Lists 里不起作用）Settle 当前查看的 agent 并回到 Home，已 Settle 的则取回。你自己取回的 agent（点撤销箭头、拖出 Settled 或按 `cmd-shift-s`）排到 Active 顶部。点 `Undo` 则放回原位。接着按 `cmd-]` 打开最上面的卡片，可以逐张处理。卡片和行可以像 T3 一样拖动：移动 6px 即拿起；`Pinned` 和 `Active` 标签展开，拿起的行标出松开后的动作（Pin、Unpin、Settle、Un-settle），列表在落点让出位置。Pinned 保留你排的顺序，新置顶的排最上，Active 和 Settled 按各自的排序。按 Esc 或从侧栏左右两侧拖出放回原处，从上下边缘拖出则按标记落下；Working 卡片拿不起来。按住卡片的 `✓ Settle`（或已 Settle 行的撤销箭头）划过多行，可以一次 Settle（或取回）整段。和 Agents 列表共用同一份置顶。
-- **设置**：侧栏底部的 sliders 按钮或 `cmd-shift-,` 打开布局自己的设置，样子和 Herdr 的设置一样。改动立即生效，更新后也保留。
+- **设置**：侧栏底部的 sliders 按钮或 `cmd-shift-,`／`alt-,` 打开布局自己的设置，样子和 Herdr 的设置一样。改动立即生效，更新后也保留。
   - **After putting away**：Home（默认），或 Next card：Settle、Snooze、拖走或划走当前查看的 agent 后打开下一张卡片，没有下一张就回 Home。关闭 agent 的标签仍回 Home。
   - **Home shows**：Default 是三个按钮的页面；Terminal 是主目录下的 shell；也可以选你自己的 mod。`~/.config/herdr-app/mods` 里 `mod.json` 写了 `"home": true` 的 mod 才会出现在选项里。选了立即替换。在 Home 的终端里起 agent，这个 space 会原地变成普通 space，按目录命名，画面不动；下次回 Home 会新建一个 Home。
-  - **Sidebar shows**（在 Sidebar 页）：Inbox 或 Lists，和 `cmd-shift-l` 是同一个开关。
+  - **Sidebar shows**（在 Sidebar 页）：Inbox 或 Lists，和 `cmd-shift-l`／`alt-i` 是同一个开关。
+  - **Shortcuts**（在 Shortcuts 页）：按当前平台实时读取 `keys.json` 展示分组快捷键说明，并动态标注未安装的可选扩展（如 Review）。
 - **聚焦边框**（默认关闭）：把 `~/.config/herdr-app/layouts/herdr-t3.json` 里窗格的 `focus.color` 从 `"background"` 改成 `"accent"`（或其他主题色），聚焦的窗格就会有边框。保存即生效。
 - **Snooze**：鼠标移到卡片上（工作中的也可以，需要你的不行），点时钟选时间。它进 Snoozed 收纳区等待，到点回到原位并标 `Woke`，直到你在选中 Inbox 时看过它，或点一下这个标记。其间需要你时它会出现；这一轮失败、你在查看时给了新工作（Lists 里也算）、置顶或 Settle 都会结束 Snooze。5 秒内可以点 `Undo` 撤回；在收纳区里，悬停一行出现划掉的闹钟（按住划过多行可以一次叫醒整段），也可以把它拖出来。
 
 ## 快捷键
 
-布局的快捷键写在 `keys.json` 的 `layout:herdr-t3` 里，安装时会合并进去。下表也列出随布局提供的替代键，例如 Clean up 的 `ctrl-alt-r`。在 Linux 和 Windows 上，也可以在自己的 `keys.json` 里把 Herdr 原生快捷键绑定到下面的命令，使用布局的关闭确认和 space 编号规则。
+布局的快捷键写在 `keys.json` 的 `layout:herdr-t3` 里，安装时会合并进去。下表同时列出面向 Windows／Linux 的替代键（`alt-*` 与 `ctrl-shift-*`，避开 `Win` 与 `Ctrl+Alt` 系统热键冲突）。在 Linux 和 Windows 上，也可以在自己的 `keys.json` 里把 Herdr 原生快捷键绑定到下面的命令，使用布局的关闭确认和 space 编号规则。
 
 | 快捷键 | 命令 | 作用 |
 | --- | --- | --- |
-| `cmd-shift-b` | `t3-tabs.details` | 切换详情 |
-| `cmd-b` | `t3-tabs.toggle-sidebar` | 隐藏或显示侧栏，和侧栏按钮一样。在本布局里它取代 Herdr 的 `layout.toggle:sidebar` |
-| `cmd-shift-l` | `t3-tabs.sidebar` | 在 Lists 和 Inbox 之间切换侧栏；侧栏隐藏时不起作用。在本布局里它取代 Herdr 的 `layout.switch` |
-| `cmd-shift-s` | `t3-tabs.settle` | Settle 当前查看的 agent 并回到 Home，已 Settle 的则取回。选中 Inbox 时能用，显示或隐藏都一样；Lists 里不起作用。忙着的不动，置顶的会取消置顶 |
-| `cmd-shift-z` | `t3-tabs.undo` | Undo，提示可撤销时有效 |
-| `cmd-shift-h` | `t3-tabs.home` | 回到 Home |
-| `cmd-shift-,` | `t3-tabs.settings` | 打开布局的设置 |
-| `cmd-alt-b` | `t3-tabs.panel` | 打开 space 面板并停在上次的页面，或关闭它 |
-| `cmd-shift-g` | `t3-tabs.review` | 打开面板并切到 Review；已在显示 Review 就关闭面板。需装 Review 扩展 |
-| `cmd-shift-e` | `t3-tabs.files` | 打开面板并切到 Files；已在显示 Files 就关闭面板 |
-| Files 或 Review 里 `cmd-w`、`ctrl-alt-shift-x` | `t3-files.close`、`review.close` | 关闭活动面板标签，不关终端 |
-| Files 或 Review 里 `cmd-t` | `t3-chrome.surface-menu` | 在 + 下打开菜单，F／R 添加 Files／Review |
-| 终端焦点内 `cmd-t`、`ctrl-alt-c` | `t3-tabs.new` | 新建终端标签 |
-| `ctrl-1…9`、`ctrl-alt-shift-1…9` | `t3-tabs.space:<n>` | 第 n 个 space，不算 Home |
-| `cmd-alt-]` / `cmd-alt-[`、`ctrl-alt-shift-]` / `ctrl-alt-shift-[` | `t3-tabs.space-next` / `t3-tabs.space-prev` | 下一个或上一个 space，跳过 Home |
-| `cmd-1…9`、`ctrl-alt-1…9` | `t3-tabs.tab:<n>` | 标签栏显示的第 n 个标签 |
-| `cmd-shift-]` / `cmd-shift-[`、`ctrl-tab` / `ctrl-shift-tab`、`ctrl-alt-]` / `ctrl-alt-[` | `t3-tabs.tab-next` / `t3-tabs.tab-prev` | 标签栏显示的下一个或上一个标签 |
-| `cmd-p` | `mod.open:t3-picker` | 按名字或程序跳到任一窗格，或回到上一处 |
-| `cmd-shift-r`／`ctrl-alt-r` | `t3-tabs.cleanup` | Clean up：关掉闲置终端，停掉被落下的程序 |
-| `cmd-]` / `cmd-[` | `t3-tabs.next` / `t3-tabs.prev` | 下一个或上一个顶层 agent，按选中侧栏的顺序走，到两端停住，显示或隐藏都一样。Inbox 走它画出来的行（折叠的 shelf 只算当前查看的那一行）；Lists 也走折叠的组 |
-| `cmd-w`、`ctrl-alt-shift-x` | `t3-tabs.close-tab` | 关闭标签，里面有程序在运行时先确认 |
-| `cmd-shift-w`、`ctrl-alt-x` | `t3-tabs.close-pane` | 关闭窗格，里面有程序在运行时先确认 |
+| `cmd-shift-b`／`alt-d` | `t3-tabs.details` | 切换详情 |
+| `cmd-b`／`ctrl-shift-b` | `t3-tabs.toggle-sidebar` | 隐藏或显示侧栏，和侧栏按钮一样。在本布局里它取代 Herdr 的 `layout.toggle:sidebar` |
+| `cmd-shift-l`／`alt-i` | `t3-tabs.sidebar` | 在 Lists 和 Inbox 之间切换侧栏；侧栏隐藏时不起作用。在本布局里它取代 Herdr 的 `layout.switch` |
+| `cmd-shift-s`／`alt-s` | `t3-tabs.settle` | Settle 当前查看的 agent 并回到 Home，已 Settle 的则取回。选中 Inbox 时能用，显示或隐藏都一样；Lists 里不起作用。忙着的不动，置顶的会取消置顶 |
+| `cmd-shift-z`／`alt-z` | `t3-tabs.undo` | Undo，提示可撤销时有效 |
+| `cmd-shift-h`／`alt-0` | `t3-tabs.home` | 回到 Home |
+| `cmd-shift-,`／`alt-,` | `t3-tabs.settings` | 打开布局的设置（Home、Sidebar、Shortcuts） |
+| `cmd-alt-b`／`alt-b` | `t3-tabs.panel` | 打开 space 面板并停在上次的页面，或关闭它 |
+| `alt-g` | `t3-tabs.changes` | 打开面板并切到 Changes（Herdr 内置 Git 变更／Diff／提交，本机与远程均可用）；已在显示 Changes 就关闭面板 |
+| `cmd-shift-g`／`alt-shift-g` | `t3-tabs.review` | 打开面板并切到 Review；已在显示 Review 就关闭面板。需装 Review 扩展 |
+| `cmd-shift-e`／`alt-e` | `t3-tabs.files` | 打开面板并切到 Files；已在显示 Files 就关闭面板 |
+| Files 或 Review 里 `cmd-w`、`ctrl-shift-w` | `t3-files.close`、`review.close` | 关闭活动面板标签，不关终端 |
+| Files 或 Review 里 `cmd-t`、`ctrl-shift-t`、`alt-t` | `t3-chrome.surface-menu` | 在 + 下打开菜单，F／C／R 添加 Files／Changes／Review |
+| 终端焦点内 `cmd-t`、`ctrl-shift-t`、`alt-t` | `t3-tabs.new` | 新建终端标签 |
+| `alt-1…9` | `t3-tabs.space:<n>` | 第 n 个 space，不算 Home |
+| `cmd-alt-]` / `cmd-alt-[`、`ctrl-shift-pagedown` / `ctrl-shift-pageup`、`alt-shift-]` / `alt-shift-[` | `t3-tabs.space-next` / `t3-tabs.space-prev` | 下一个或上一个 space，跳过 Home |
+| `cmd-1…9`、`ctrl-1…9` | `t3-tabs.tab:<n>` | 标签栏显示的第 n 个标签 |
+| `cmd-shift-]` / `cmd-shift-[`、`ctrl-tab` / `ctrl-shift-tab`、`alt-]` / `alt-[` | `t3-tabs.tab-next` / `t3-tabs.tab-prev` | 标签栏显示的下一个或上一个标签 |
+| `cmd-p`、`alt-p`、`ctrl-shift-k` | `mod.open:t3-picker` | 按名字或程序跳到任一窗格，或回到上一处 |
+| `cmd-shift-r`／`alt-r` | `t3-tabs.cleanup` | Clean up：关掉闲置终端，停掉被落下的程序 |
+| `cmd-]` / `cmd-[`、`alt-down` / `alt-up` | `t3-tabs.next` / `t3-tabs.prev` | 下一个或上一个顶层 agent，按选中侧栏的顺序走，到两端停住，显示或隐藏都一样。Inbox 走它画出来的行（折叠的 shelf 只算当前查看的那一行）；Lists 也走折叠的组 |
+| `cmd-w`、`ctrl-shift-w` | `t3-tabs.close-tab` | 关闭标签，里面有程序在运行时先确认 |
+| `cmd-shift-w`、`ctrl-shift-x` | `t3-tabs.close-pane` | 关闭窗格，里面有程序在运行时先确认 |
 
 有对话框或弹窗开着时（Go to、New、菜单、Settings、命令面板、Actions 编辑器等），这几个关闭标签和窗格的键改为关掉它，和 Herdr 自带布局一样（`keys.json` 里的 `mod:…` 分区）。
 
-在 Files 或 Review 里，`cmd-shift-w` 和 `ctrl-alt-x` 用来收起当前菜单。要用这两个键关闭终端窗格，先把焦点移回终端。
+在 Files 或 Review 里，`cmd-shift-w` 和 `ctrl-shift-x` 用来收起当前菜单。要用这两个键关闭终端窗格，先把焦点移回终端。
 
 其他标签、space 和窗格操作沿用 Herdr 自己的快捷键。Inbox 里的置顶和拖动用鼠标。
 

@@ -157,7 +157,7 @@ Clicking a space switches to it; dragging reorders it within its machine (`space
 
 Go to (`cmd-p`) lists every pane, recent first, opening on the previous pane so `cmd-p`, Enter toggles back; Enter focuses across spaces, `ctrl-d` closes safely. New lists live spaces first (current first within the list) and then the Projects from `t3.projects` that aren't open. The always-on `t3-tabs` records Projects, and New shows one when its machine and folder have no live space. Pick a live space to open a tab at its current location. Pick a Project to reopen its folder on the original machine with `space.new`, keeping its explicit name. The platform modifier plus `1…9` picks rows. The footer creates a space, asking which machine when there are several. See [New](docs/internals/specs/dialogs.md#new) and [storage](docs/internals/storage.md).
 
-**Clean up** (`t3-tabs.cleanup`) opens a dialog that is also the confirmation, without leaving Inbox. Core-confirmed settled agents and non-agent shells at their prompts outside the current tab fold into one block giving their count and the spaces they empty, opened to list names by space; **Close** ends them, rechecking each and closing spaces emptied this way. Each program left behind, a non-agent terminal still running in a space where no agent is at work and that you're not in, is a card with its space, machine and foreground process: clicking goes there; its `Stop`, a word rather than an `×` because it doesn't ask, or `ctrl-d` on it, stops it at once. A program in a working space is in use and isn't listed. Counts and the spaces that close follow what's still live. The footer says what's skipped: the tab you're on, and programs in the space you're in. With neither, show a toast. See [Clean up](docs/internals/specs/dialogs.md#clean-up) and the [cleanup command](docs/internals/specs/tab-bar.md#t3-tabs-commands).
+**Clean up** (`t3-tabs.cleanup`) opens a dialog that is also the confirmation, without leaving Inbox. Core-confirmed settled top-level agents (**Settled**) and non-agent shells at their prompts (**Idle shells**) outside the current tab appear as two separately folded shelves, each with a fixed 54px right-end **Close** button and its count/closing spaces; opening a shelf lists rows with program/terminal icons and per-row **Close** (`ctrl-d`). The footer offers **Close all `<n>`** when both shelves are present, else **Close `<n>`**, rechecking each target and closing emptied spaces. Each program left behind, a non-agent terminal still running in a space where no agent is at work and that you're not in, is a card with its space, machine, foreground process and fixed 54px **Stop**: clicking goes there; `Stop` (a word rather than `×` because it doesn't ask) or `ctrl-d` stops it at once. Programs in a working space are in use and aren't listed. Counts and closing spaces follow what's live, the note below states what's skipped, and with nothing eligible a toast says so. See [Clean up](docs/internals/specs/dialogs.md#clean-up) and the [cleanup command](docs/internals/specs/tab-bar.md#t3-tabs-commands).
 
 Actions are global. `▶` reruns the last action, its menu runs another and makes it primary, and a gear edits. An action has a Name, a Command, an optional Folder and icon, and Run in (Tab, Right or Down: a new tab or a split) via `terminal.open { argv: ["sh", "-c", command], name, place, folder? }`; the shell stays after it ends. Without a Folder it runs in the focused terminal's cwd, else the space folder.
 
@@ -167,7 +167,7 @@ Putting away the viewed agent (Settle, Snooze, drag, sweep) goes Home by default
 
 Home is one local hidden space, in no Project, shared across machines, created on demand, found only by its remembered id or the exact name `Home\u200b`, and left out of every list. It holds one mod (`t3-home` by default) or a shell; if that shell starts an agent, the space becomes an ordinary one in place and the next Home is fresh.
 
-Layout Settings (footer sliders or `cmd-shift-,`) has two pages. Home has exactly two stored preferences; Sidebar has Sidebar shows, Inbox or Lists, which reads and switches the layout's own sidebar stack as `cmd-shift-l` does and stores nothing:
+Layout Settings (footer sliders or `cmd-shift-,` / `alt-,`) has three pages: Home holds the two stored preferences; Sidebar has Sidebar shows (Inbox or Lists), reading and switching the layout's own sidebar stack without storing a copy; Shortcuts displays the active key bindings from `keys.json` grouped by surface, marking uninstalled optional extensions such as Review:
 
 | Preference | Choices and effect |
 | --- | --- |
@@ -184,25 +184,25 @@ Every control is a Tab stop clicked by Enter or Space, with a 2px inset `accent`
 
 | Key (`keys.json`, layout context) | Command / behavior |
 | --- | --- |
-| `cmd-shift-b` | `t3-tabs.details`, toggle details; sidebar uses its button |
-| `cmd-alt-b` | `t3-tabs.panel`, hide/restore the space panel |
-| `cmd-b` | `t3-tabs.toggle-sidebar` |
-| `cmd-shift-l` | `t3-tabs.sidebar`, Lists ↔ Inbox |
-| `cmd-shift-g` / `cmd-shift-e` | `t3-tabs.review` / `t3-tabs.files`, toggle Review / Files |
-| `cmd-shift-s` | `t3-tabs.settle`, viewed Inbox agent/mod card only |
-| `cmd-shift-z` | `t3-tabs.undo`, while Undo is live |
-| `cmd-p` | `mod.open:t3-picker` |
-| `cmd-shift-r` / `ctrl-alt-r` | `t3-tabs.cleanup` |
-| `cmd-]` / `cmd-[` | `t3-tabs.next` / `prev`, agents, no wrap |
-| `cmd-w`, `ctrl-alt-shift-x` | `t3-tabs.close-tab` |
-| `cmd-shift-w`, `ctrl-alt-x` | `t3-tabs.close-pane` |
-| `cmd-shift-h` | `t3-tabs.home` |
-| `cmd-shift-,` | `t3-tabs.settings` |
-| `cmd-t`, `ctrl-alt-c` | `t3-tabs.new` (New at Home or with no space open) |
-| `ctrl-1…9`, `ctrl-alt-shift-1…9` | `t3-tabs.space:<n>`, spaces excluding Home |
-| `cmd-alt-]` / `[`, `ctrl-alt-shift-]` / `[` | `t3-tabs.space-next` / `space-prev` |
-| `cmd-1…9`, `ctrl-alt-1…9` | `t3-tabs.tab:<n>`, displayed tabs |
-| `cmd-shift-]` / `[`, `ctrl-tab` / `ctrl-shift-tab`, `ctrl-alt-]` / `[` | `t3-tabs.tab-next` / `tab-prev`, wrap |
+| `cmd-shift-b` / `alt-d` | `t3-tabs.details`, toggle details; sidebar uses its button |
+| `cmd-alt-b` / `alt-b` | `t3-tabs.panel`, hide/restore the space panel |
+| `cmd-b` / `ctrl-shift-b` | `t3-tabs.toggle-sidebar` |
+| `cmd-shift-l` / `alt-i` | `t3-tabs.sidebar`, Lists ↔ Inbox |
+| `cmd-shift-e` / `alt-e`, `alt-g`, `cmd-shift-g` / `alt-shift-g` | `t3-tabs.files` / `t3-tabs.changes` / `t3-tabs.review`, toggle Files / Changes / Review |
+| `cmd-shift-s` / `alt-s` | `t3-tabs.settle`, viewed Inbox agent/mod card only |
+| `cmd-shift-z` / `alt-z` | `t3-tabs.undo`, while Undo is live |
+| `cmd-p` / `alt-p` / `ctrl-shift-k` | `mod.open:t3-picker` |
+| `cmd-shift-r` / `alt-r` | `t3-tabs.cleanup` |
+| `cmd-]` / `cmd-[`, `alt-down` / `alt-up` | `t3-tabs.next` / `prev`, agents, no wrap |
+| `cmd-w`, `ctrl-shift-w` | `t3-tabs.close-tab` |
+| `cmd-shift-w`, `ctrl-shift-x` | `t3-tabs.close-pane` |
+| `cmd-shift-h` / `alt-0` | `t3-tabs.home` |
+| `cmd-shift-,` / `alt-,` | `t3-tabs.settings` |
+| `cmd-t`, `ctrl-shift-t`, `alt-t` | `t3-tabs.new` (New at Home or with no space open) |
+| `alt-1…9` | `t3-tabs.space:<n>`, spaces excluding Home |
+| `cmd-alt-]` / `[`, `ctrl-shift-pagedown` / `pageup`, `alt-shift-]` / `[` | `t3-tabs.space-next` / `space-prev` |
+| `cmd-1…9`, `ctrl-1…9` | `t3-tabs.tab:<n>`, displayed tabs |
+| `cmd-shift-]` / `[`, `ctrl-tab` / `ctrl-shift-tab`, `alt-]` / `[` | `t3-tabs.tab-next` / `tab-prev`, wrap |
 
 Key labels follow Herdr's platform (`cmd` is Super off macOS). `cmd-d` stays Herdr's split. In Files or Review, `cmd-t` opens the panel's `+` menu and `cmd-w` closes the active surface tab, never the terminal. With a popup or dialog owning the keyboard, the four close keys close the overlay instead.
 While Files or Review has keyboard focus, the two pane-close keys only dismiss menus. Closing a terminal pane with these keys requires returning focus to the terminal.
@@ -239,10 +239,11 @@ root: row, background=canvas, terminal_menu=t3-menu
 │  │     ├─ home-row: t3-tabs {part:"home"} [40], window drag
 │  │     └─ home-surface: active tab, background, no frame or header
 │  └─ status: workspace-status [28, hidden]
-└─ panel: column [weight1,min480,hidden], chrome
+└─ panel: column [px540,min360,hidden], chrome
    ├─ panel-head: t3-chrome {part:"panel"} [40], padding[0,12]
    ├─ panel-body: stack, active=panel-empty
    │  ├─ files: t3-files
+   │  ├─ changes: changes (Herdr built-in)
    │  ├─ panel-empty: t3-chrome {part:"surface-empty"}
    │  └─ review: review [optional]
 floating root: tabs-keys:t3-tabs {part:"keys"}, bottom/end, visually empty

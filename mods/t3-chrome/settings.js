@@ -14,7 +14,7 @@ import { keyOf, keyMap } from "./tip.js";
 const SECTIONS = [
   { id: "home", title: "Home", icon: "mods/t3-chrome/icons/house.svg" },
   { id: "sidebar", title: "Sidebar", icon: "mods/t3-chrome/icons/panel-left.svg" },
-  { id: "shortcuts", title: "快捷键", icon: "mods/t3-chrome/icons/keyboard.svg" },
+  { id: "shortcuts", title: "Shortcuts", icon: "mods/t3-chrome/icons/keyboard.svg" },
 ];
 
 const SHORTCUT_GROUPS = [

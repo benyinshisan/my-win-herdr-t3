@@ -19,7 +19,7 @@ import { opener, popupOpen, hang } from "./trigger.js";
 import { tip, hoverKept, glow } from "./tip.js";
 import { MENU_ROW } from "./menu-row.js";
 import { LIST, join, parseListing, listDirectory } from "./file-listing.js";
-import { IGNORED, PROBE, REMOTE_SEARCH, REMOTE_MAX, parentOf, nameOf, ancestors, filesRoot, parseIgnored, markIgnored, folderEntries, terms, narrows,
+import { IGNORED, PROBE, REMOTE_SEARCH, REMOTE_MAX, parentOf, nameOf, ancestors, filesRoot, safeRelativePath, parseIgnored, markIgnored, folderEntries, terms, narrows,
   filterPaths, rankPaths, kindOf, languageOf, readProblem, failedRead, ticket } from "./model.js";
 import { alpha } from "./color.js";
 
@@ -416,10 +416,12 @@ export default class Files extends View {
 
   // A file shown from a command or breadcrumb menu: the search cleared, the file open, the tree on it.
   pick(st, path, cx, focus = false) {
+    const safe = safeRelativePath(st.root, path);
+    if (!safe) return;
     this.clearSearch(st);
     if (this.search.value()) this.search.set_value("");
-    this.open(st, path, cx);
-    this.reveal(st, path, cx, focus);
+    this.open(st, safe, cx);
+    this.reveal(st, safe, cx, focus);
   }
 
   // Selects the preview using memory only: safe during a draw, even when the file has never been read.
@@ -430,20 +432,24 @@ export default class Files extends View {
   }
 
   open(st, rel, cx) {
+    const safe = safeRelativePath(st.root, rel);
+    if (!safe) return;
     st.flushReset?.();
-    openFile(rel);
+    openFile(safe);
     // Opened here: what the panel shows now is this, not a pick to answer.
     const tab = activeTab(st.id);
     st.seen = tabKey(tab); st.pick = null;
-    this.showPreview(st, rel, tab);
+    this.showPreview(st, safe, tab);
     this.changed(st);
     cx.notify();
-    return this.loadPreview(st, rel, cx);
+    return this.loadPreview(st, safe, cx);
   }
 
   // Use the selected preview or read it; `again` checks for changes without replacing identical text.
   loadPreview(st, rel, cx, again = false) {
-    const pending = this.fresh(st, "file"), id = `file:${rel}`, born = st.fileBorn, abs = join(st.root, rel), kind = kindOf(rel);
+    const safe = safeRelativePath(st.root, rel);
+    if (!safe) return;
+    const pending = this.fresh(st, "file"), id = `file:${rel}`, born = st.fileBorn, abs = join(st.root, safe), kind = kindOf(safe);
     // A close or tab switch can reach the panel before Files syncs. Polling still reads for the instance Files was showing.
     const fresh = () => {
       if (!pending() || st.file !== rel) return false;
