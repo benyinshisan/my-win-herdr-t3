@@ -7,6 +7,7 @@
   "type": "row",
   "preview": "layouts/herdr-t3.svg",
   "divider": { "width": 1, "color": "border" },
+  "toast": "t3-toast",
   "terminal_menu": "t3-menu",
   "floating": [
     { "id": "tabs-keys", "content": { "mod": "t3-tabs", "props": { "part": "keys" } }, "edge": "bottom", "align": "end" }

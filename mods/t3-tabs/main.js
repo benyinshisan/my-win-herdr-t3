@@ -1,3 +1,4 @@
+import { drainWinNotify } from "./win-notify.js";
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, panes, agents, terminals, run, openOverlay, focused, notify, theme, window, layout, settings, props, shared, setShared, nextCommand } from "herdr";
@@ -116,7 +117,8 @@ export default class Tabs extends View {
       for (;;) {
         const command = await nextCommand();
         // One at a time: a second press finds the first's pane gone.
-        if (command === "sidebar") this.switchSidebar();
+        if (command === "win-notify") drainWinNotify(cx);
+        else if (command === "sidebar") this.switchSidebar();
         else if (command === "toggle-sidebar") this.toggleSidebar();
         else if (command === "settle") await this.settle(cx);
         // The space panel (docs/adr/0017), keyed as VS Code's: a surface opens on it, or puts away the panel showing it; `panel` keeps it as it was.

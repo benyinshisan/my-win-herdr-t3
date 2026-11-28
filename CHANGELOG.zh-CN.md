@@ -4,6 +4,7 @@
 
 ## 2026-11-27
 
+- **Windows 后台原生通知与任务栏闪烁（`t3-toast`）**：新增 `t3-toast`（在 `layouts/herdr-t3.json` 配置 `"toast": "t3-toast"`）及 `t3-tabs` 的缓存 Win32/WinForms 通知助手（`win-notify.ps1`／`win-notify.js`）。仅当 Herdr 在 Windows 上不在前台时，Agent 完成或需要操作会弹出 Windows 原生通知并触发任务栏图标闪烁（`FlashWindowEx`，切回自动停止），点击通知后将 Herdr 置顶并精准聚焦到对应 Agent。
 - **Windows 本机与 Remote-SSH 支持**：详情（Details）与 Files 的 `Open in` 现支持通过 `where.exe` 探测 Windows 本机编辑器（Explorer、VS Code、Cursor、Zed、JetBrains 等），并在远程主机 Space 上通过 `--remote ssh-remote+<target> <remotePath>` 在本机打开，本地与远程偏好分开保存（`t3.openTarget`／`t3.openTargetRemote`）。同时将 Files、Actions、Settings、New、窗格标题栏与 Spaces 中依赖 POSIX 命令的路径补齐为跨平台 Windows 实现。
 - **接入内置 Changes 面板（`alt-g`）**：在 `panel-body` 中新增 Herdr 自带的 `changes` 面板（与 Files 及可选 Review 并列），本机与远程 Git 仓库均可直接查看变更、行级 Diff 与提交。
 - **Windows 友好快捷键与设置页 Shortcuts 指南**：`keys.json` 将易冲突的 `ctrl-alt-*` 替代键调整为 `alt-*`／`ctrl-shift-*`；`shared/tip.js` 新增 `keyMap()`；布局设置（`t3-chrome`）新增 **Shortcuts** 分页，初始化时一次性读取当前平台键位并动态标注未安装的可选扩展。
