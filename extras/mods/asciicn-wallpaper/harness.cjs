@@ -53,15 +53,18 @@ const texts = (n) => typeof n === "string" ? [n] : !n || typeof n !== "object" ?
  *  the file dialog returns, and `watchFolder(dir)`, the folder watch behind a live Home. `runs`: the commands run().
  *  `view.props`: what props() returns. `stubs` replace modules. */
 async function runtime(base, { stubs = {}, platform = "macos", clock = false } = {}) {
-  const app = path.join(base, "app 'quoted"), dir = path.join(app, "asciicn-wallpaper");
+  // A quote in the home's path goes through Node's Windows argv quoting as an escape, not a quote.
+  const app = path.join(base, process.platform === "win32" ? "app quoted" : "app 'quoted"), dir = path.join(app, "asciicn-wallpaper");
   await fs.mkdir(path.join(app, "mods/asciicn-wallpaper"), { recursive: true });
-  await fs.symlink(path.join(__dirname, "scenes"), path.join(app, "mods/asciicn-wallpaper/scenes")).catch((e) => { if (e.code !== "EEXIST") throw e; });
+  // A directory junction needs no Developer Mode on Windows.
+  await fs.symlink(path.join(__dirname, "scenes"), path.join(app, "mods/asciicn-wallpaper/scenes"), process.platform === "win32" ? "junction" : undefined).catch((e) => { if (e.code !== "EEXIST") throw e; });
   // `look.themes`: the layout's { light, dark } themes' colours, as settings() and themes() name them; without, one palette.
   // `win.active`: whether the window has focus (window().active).
   // `win.screens`: what macOS says of each screen, [x, y, width, height, backing scale]; `win.bounds`: the window's frame.
   const win = { active: true, screens: [[0, 0, 1440, 900, 1], [1440, 0, 1440, 900, 2]], bounds: { x: 0, y: 0, width: 1000, height: 800 } }, every = [];
   // `world`: what spaces(), panes() and focused() return; empty, as no Home tab holds this copy.
   const world = { spaces: [], panes: [], focused: null };
+  let shellCount = 0;
   const state = {}, messages = [], overlays = [], runs = [], hooks = {}, view = { props: null },
     look = { dark: true, colours: { foreground: "#dddddd", ansi1: "#cd3131" }, themes: null, now() { return { ...(this.themes?.[this.dark ? "dark" : "light"] ?? this.colours) }; } };
   const env = {
@@ -94,7 +97,14 @@ async function runtime(base, { stubs = {}, platform = "macos", clock = false } =
     exec: (cmd, args = [], options = {}) => under((async () => {
       if (cmd === "osascript" && args[0] === "-l" && args[3]?.includes("NSScreen")) return { code: 0, stdout: `${JSON.stringify(win.screens)}\n`, stderr: "" };
       if (cmd === "osascript" && args[0] === "-e") return hooks.picked == null ? { code: 1, stdout: "", stderr: "User canceled. (-128)" } : { code: 0, stdout: `${hooks.picked}\n`, stderr: "" };
-      await hooks.beforeExec?.(cmd, args);
+      const original = { cmd, args };
+      // Windows' argv rules eat the backslashes in POSIX single-quote escapes; the same script from a file parses.
+      if (cmd === "sh" && args[0] === "-c") {
+        const file = path.join(base, `cmd-${++shellCount}.sh`).replace(/\\/g, "/");
+        await fs.writeFile(file, args[1]);
+        cmd = "sh"; args = [file];
+      }
+      await hooks.beforeExec?.(original.cmd, original.args);
       let result;
       try {
         const r = await run(cmd, args, { cwd: options.cwd, timeout: 20000, maxBuffer: 8 * 1024 * 1024 });
@@ -103,7 +113,7 @@ async function runtime(base, { stubs = {}, platform = "macos", clock = false } =
         if (typeof e.code !== "number") throw e;
         result = { code: e.code, stdout: e.stdout ?? "", stderr: e.stderr ?? "" };
       }
-      await hooks.afterExec?.(cmd, args, result);
+      await hooks.afterExec?.(original.cmd, original.args, result);
       return result;
     })()),
   };

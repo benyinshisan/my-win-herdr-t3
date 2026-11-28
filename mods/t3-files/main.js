@@ -18,7 +18,7 @@ import { stopsInit, stopsEnd, enter, focusRoot, stop, within } from "./focus.js"
 import { opener, popupOpen, hang } from "./trigger.js";
 import { tip, hoverKept, glow } from "./tip.js";
 import { MENU_ROW } from "./menu-row.js";
-import { LIST, join, parseListing, listDirectory } from "./file-listing.js";
+import { join, listDirectory } from "./file-listing.js";
 import { IGNORED, PROBE, REMOTE_SEARCH, REMOTE_MAX, parentOf, nameOf, ancestors, filesRoot, safeRelativePath, parseIgnored, markIgnored, folderEntries, terms, narrows,
   filterPaths, rankPaths, kindOf, languageOf, readProblem, failedRead, ticket } from "./model.js";
 import { alpha } from "./color.js";
@@ -95,7 +95,11 @@ export default class Files extends View {
     this.cached = new Set();
     // The state being worked for, and a count that moves each time that changes (going).
     this.awake = null; this.gen = 0;
-    if (!checking()) cx.spawn(async () => { await fs.rm(`${appHome()}/${CACHE}`, { recursive: true, force: true }).catch(() => null); });
+    if (!checking()) cx.spawn(async () => {
+      const dir = `${appHome()}/${CACHE}`;
+      for (const name of await fs.readdir(dir).catch(() => [])) await fs.unlink(`${dir}/${name}`).catch(() => null);
+      await fs.rmdir(dir).catch(() => null);
+    });
     // A hidden copy isn't drawn, so this is what sees it go out of view. One that has shown nothing has nothing to see go.
     cx.timer.every(1000, (cx) => { if (!this.states.size) return; this.sync(cx); this.poll(cx); });
     // `t3-files.open:<path from the space's folder>` and `t3-files.search:<words>`, for keys and scripts (the demo's);
@@ -518,7 +522,11 @@ export default class Files extends View {
         if (r.code !== 0) return { problem: "This image can't be read." };
         await fs.writeFile(dest, Buffer.from(r.stdout.replace(/\s+/g, ""), "base64"));
       } else {
-        const copied = await fs.copyFile(abs, dest).then(() => true).catch(() => false);
+        // fs/promises reads only under the home; a space's image may live anywhere, so the platform copier does it.
+        const copyFile = /** @type {any} */ (fs).copyFile;
+        const copied = typeof copyFile === "function"
+          ? await copyFile(abs, dest).then(() => true).catch(() => false)
+          : false;
         if (!copied) {
           const r = window()?.platform === "windows"
             ? await exec("powershell", ["-NoProfile", "-Command", `Copy-Item -LiteralPath '${abs.replace(/\//g, "\\").replace(/['‘’‚‛]/g, "$&$&")}' -Destination '${dest.replace(/\//g, "\\").replace(/['‘’‚‛]/g, "$&$&")}' -Force`]).catch(() => ({ code: 1 }))

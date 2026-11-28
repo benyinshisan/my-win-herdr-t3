@@ -2,6 +2,13 @@
 
 English · [中文](CHANGELOG.zh-CN.md)
 
+## 2026-11-28
+
+- **Files previews local images again**: `t3-files` uses `fs.copyFile` where the host has it and otherwise the platform copier (PowerShell `Copy-Item` or `cp`), and clears its cache with `readdir`/`unlink`/`rmdir`. Herdr 0.1.18 has neither `fs.copyFile` nor `fs.rm`, and its `fs/promises` reads only under the home, so reading a space's image through it failed as "This file can't be read."
+- **Review's remote menu offers only Remote-SSH editors**: a remote row no longer shows "Open (SSH)" for editors such as Zed; it filters through `remoteTargets`, as Files already did.
+- **pulls-review ignores Git's own files on Windows**: `touchesDiff` normalizes `\` before the `.git` filter, so index and object writes no longer trigger a re-read.
+- **Checks run on Windows**: `.gitattributes` pins LF (PowerShell stays CRLF), the notifier loses its BOM, and `check.sh` uses one cached `tsc`, the real Windows temp and separator-aware path rules. The POSIX `update.sh` fixture and one wallpaper rename case are skipped there, with the reason printed.
+
 ## 2026-11-27
 
 - **Windows background native notifications & taskbar flash (`t3-toast`)**: Added `t3-toast` (`"toast": "t3-toast"` in `layouts/herdr-t3.json`) and a cached Win32/WinForms PowerShell helper in `t3-tabs` (`win-notify.ps1` / `win-notify.js`). When Herdr is not in the foreground on Windows, agent completion and attention notifications pop a native Windows notification, flash the Herdr taskbar icon (`FlashWindowEx`) until you return, and clicking the notification restores Herdr and focuses the target agent.

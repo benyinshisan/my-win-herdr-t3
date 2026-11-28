@@ -9,10 +9,10 @@ import { menuKeys, scrollList, propsLit } from "./list.js";
 import { menuRow, menuRule, MENU_ROW } from "./menu-row.js";
 import { hoverRow, subLeft } from "./submenu.js";
 import { openPopup, openBeside, closeSub, subGone, closeChain, closeTops, menuClosed } from "./popup-menu.js";
-import { targetsMenu, awaitTargets, openTarget, targetIcon, defaultTarget, supportsOpenIn, targetLabel } from "./open-in.js";
+import { targetsMenu, awaitTargets, openTarget, targetIcon, defaultTarget, supportsOpenIn, remoteTargets, targetLabel } from "./open-in.js";
 import { pierreFileIcon } from "./pierre-icons.js";
 import { KEY, closedKey } from "./store.js";
-import { LIST, join, parseListing, listDirectory } from "./file-listing.js";
+import { join, listDirectory } from "./file-listing.js";
 
 const menuMod = () => props()?.menuMod ?? "t3-files";
 const menuIcons = () => `mods/${menuMod()}`; // each mod draws only its own icons/
@@ -34,14 +34,15 @@ const sourceOkay = (s, check = null) => {
 /** A tree row's items: local opens in Explorer/Finder or editors; remote opens in Remote-SSH editors if installed. */
 /** @param {{ remote?: boolean, platform?: string, agent?: any, editors?: string[], deleted?: boolean }} o */
 export function rowItems({ remote = false, platform, agent = null, editors = [], deleted = false }) {
+  const openable = remote ? remoteTargets(editors) : editors;
   const localSupported = !remote && supportsOpenIn(platform);
-  const canOpen = localSupported || (remote && supportsOpenIn(platform) && editors.length > 0);
+  const canOpen = localSupported || (remote && supportsOpenIn(platform) && openable.length > 0);
   const canReveal = !remote && (platform === "macos" || platform === "windows");
   const revealLabel = platform === "windows" ? "Reveal in Explorer" : "Reveal in Finder";
   return [
     canOpen && { id: "open", label: remote ? "Open (SSH)" : "Open", icon: "external-link" },
     canReveal && { id: "reveal", label: revealLabel, icon: "folder-open" },
-    canOpen && editors.length > 0 && { id: "open-with", label: remote ? "Open with (SSH)" : "Open with", icon: "external-link", sub: "editors" },
+    canOpen && openable.length > 0 && { id: "open-with", label: remote ? "Open with (SSH)" : "Open with", icon: "external-link", sub: "editors" },
     { id: "copy-path", label: "Copy path", icon: "copy" },
     { id: "mention", label: "Insert into agent terminal", icon: "at-sign", disabled: !agent, hint: agent ? "" : "No active terminal in this tab" },
   ].filter(it => it && (!deleted || it.id === "copy-path"));
@@ -137,10 +138,14 @@ export function closeMenu(view) {
 // What a menu lists: { id, label, icon?|glyph?, sub?, disabled?, hint?, checked?, keepOpen?, run?(cx) }.
 function items(view) {
   const p = props(), t = theme(), s = p.source, ICONS = menuIcons();
-  if (p.files === "editors") return p.editors.map(name => ({ id: `editor:${name}`, label: targetLabel(name, Boolean(s.on)), glyph: targetIcon(ICONS, name, t), run: () => launch(s, p.path, name, view.check) }));
+  if (p.files === "editors") {
+    const editors = s.on ? remoteTargets(p.editors) : p.editors;
+    return editors.map(name => ({ id: `editor:${name}`, label: targetLabel(name, Boolean(s.on)), glyph: targetIcon(ICONS, name, t), run: () => launch(s, p.path, name, view.check) }));
+  }
   if (p.files === "row") return rowItems({ remote: Boolean(s.on), platform: window()?.platform, agent: p.agent, editors: p.editors, deleted: p.deleted }).map(it => ({ ...it, run: (cx) => {
     const remote = Boolean(s.on);
-    if (it.id === "open") launch(s, p.path, shared(remote ? KEY.openTargetRemote : KEY.openTarget) ?? (remote ? p.editors?.[0] ?? "Visual Studio Code" : defaultTarget()), view.check);
+    const editors = remote ? remoteTargets(p.editors) : p.editors;
+    if (it.id === "open") launch(s, p.path, shared(remote ? KEY.openTargetRemote : KEY.openTarget) ?? (remote ? editors?.[0] ?? "Visual Studio Code" : defaultTarget()), view.check);
     else if (it.id === "reveal") openTarget(defaultTarget(), join(s.root, p.path), () => sourceOkay(s, view.check), { reveal: true })
       .catch(e => notify({ title: window()?.platform === "windows" ? "Couldn't reveal in Explorer" : "Couldn't reveal in Finder", body: String(e), level: "error" }));
     else if (it.id === "copy-path") cx.write_to_clipboard(p.path);
@@ -162,8 +167,9 @@ function items(view) {
 // Row `i`'s submenu beside it, Open with's editors (the one row with one). `lit`: keys opened it, so its first row is lit, as Base UI's.
 function openSub(view, i, lit) {
   const p = props(), it = items(view)[i];
-  openBeside(view, i, it.id, { top: 4 + i * MENU_ROW, width: MENU_W - 8 }, { mod: menuMod(), width: MENU_W, height: 8 + p.editors.length * MENU_ROW,
-    props: { menuMod: menuMod(), files: it.sub, source: p.source, path: p.path, editors: p.editors } }, null, lit);
+  const editors = p.source?.on ? remoteTargets(p.editors) : p.editors;
+  openBeside(view, i, it.id, { top: 4 + i * MENU_ROW, width: MENU_W - 8 }, { mod: menuMod(), width: MENU_W, height: 8 + editors.length * MENU_ROW,
+    props: { menuMod: menuMod(), files: it.sub, source: p.source, path: p.path, editors } }, null, lit);
 }
 
 function choose(view, i, cx, lit = false) {

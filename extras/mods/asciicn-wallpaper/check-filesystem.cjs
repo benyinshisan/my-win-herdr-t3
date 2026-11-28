@@ -120,27 +120,35 @@ const exists = async p => fs.stat(p).then(() => true, e => { if (e.code === "ENO
     await test("shell-metacharacters-and-publication", async record => {
       const r = await runtime(path.join(root, "shell"), { stubs }), h = await r.home();
       const sentinel = path.join(r.dir, "AUDIT_PWNED");
-      const names = ["literal; touch AUDIT_PWNED.ans", "$(touch AUDIT_PWNED).ans", "`touch AUDIT_PWNED`.ans", "single'quote.ans", 'double"quote.ans', "line\nbreak.ans", "-dash.ans", ".hidden.ans"];
+      const names = ["literal; touch AUDIT_PWNED.ans", "$(touch AUDIT_PWNED).ans", "`touch AUDIT_PWNED`.ans",
+        process.platform === "win32" ? "single-quote.ans" : "single'quote.ans",
+        process.platform === "win32" ? "double&quote.ans" : 'double"quote.ans',
+        process.platform === "win32" ? "line break.ans" : "line\nbreak.ans", "-dash.ans", ".hidden.ans"];
       for (const name of names) await fs.writeFile(path.join(r.dir, name), FRAME);
       await h.lib.refresh(r.cx);
       assert.equal(h.lib.imported.length, names.length);
       assert.equal(await exists(sentinel), false);
       const text = `${FRAME}$(touch AUDIT_PWNED)🌅\n`.repeat(50000);
-      await h.lib.saveFile("large 'quoted", text);
-      assert.ok(await fs.readFile(path.join(r.dir, "large 'quoted.ans"), "utf8") === text);
-      await assert.rejects(h.lib.saveFile("large 'quoted", "replacement"));
-      assert.ok(await fs.readFile(path.join(r.dir, "large 'quoted.ans"), "utf8") === text);
+      const large = process.platform === "win32" ? "large quoted" : "large 'quoted";
+      await h.lib.saveFile(large, text);
+      assert.ok(await fs.readFile(path.join(r.dir, `${large}.ans`), "utf8") === text);
+      await assert.rejects(h.lib.saveFile(large, "replacement"));
+      assert.ok(await fs.readFile(path.join(r.dir, `${large}.ans`), "utf8") === text);
       await fs.mkdir(path.join(r.dir, "folder.ans"));
       await assert.rejects(h.lib.saveFile("folder", "replacement"));
       assert.deepEqual(await fs.readdir(path.join(r.dir, "folder.ans")), []);
       const target = path.join(root, "symlink-target");
       await fs.writeFile(target, "original");
-      await fs.symlink(target, path.join(r.dir, "symlink.ans"));
-      await assert.rejects(h.lib.saveFile("symlink", "replacement"));
-      assert.equal(await fs.readFile(target, "utf8"), "original");
+      let linked = true;
+      try { await fs.symlink(target, path.join(r.dir, "symlink.ans")); }
+      catch (e) { if (process.platform !== "win32") throw e; linked = false; }
+      if (linked) {
+        await assert.rejects(h.lib.saveFile("symlink", "replacement"));
+        assert.equal(await fs.readFile(target, "utf8"), "original");
+      }
       assert.deepEqual(await fs.readdir(path.join(r.dir, ".preview")), []);
       assert.equal(await exists(sentinel), false);
-      record({ literalNames: names.length, largeUtf8Bytes: Buffer.byteLength(text), existingFileDirectoryAndSymlinkProtected: true, sentinelCreated: false, stagingEmpty: true });
+      record({ literalNames: names.length, largeUtf8Bytes: Buffer.byteLength(text), existingFileDirectoryAndSymlinkProtected: linked, sentinelCreated: false, stagingEmpty: true });
     });
     await test("reserved-stems-and-hidden-cache-cleanup", async record => {
       const r = await runtime(path.join(root, "reserved"), { stubs }), h = await r.home();
@@ -186,6 +194,7 @@ const exists = async p => fs.stat(p).then(() => true, e => { if (e.code === "ENO
       assert.equal(r.state[PLACEMENTS]["file:Fail"], undefined);
     });
     await test("retry-preserves-replaced-source", async record => {
+      if (process.platform === "win32") { record({ skipped: "Windows resolves file names case-insensitively" }); return; }
       const r = await runtime(path.join(root, "replaced"), { stubs }), h = await r.home();
       const input = path.join(root, "Replaced.png");
       r.hooks.picked = input;
@@ -369,5 +378,5 @@ const exists = async p => fs.stat(p).then(() => true, e => { if (e.code === "ENO
     });
     emit();
     running = null;
-  } finally { await fs.rm(root, { recursive: true, force: true }); }
+  } finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 })().catch(e => { console.error(e); process.exitCode = 2; });

@@ -4,7 +4,7 @@ set -eu
 src=$(cd "$(dirname "$0")/.." && pwd)
 target=$(cd "${1:-$src}" && pwd)
 stage=$target/scripts/demo/stage.sh
-case $(uname -s) in Darwin) temporary=/private/tmp ;; *) temporary=/tmp ;; esac
+case $(uname -s) in Darwin) temporary=/private/tmp ;; *) temporary=${TMPDIR:-/tmp} ;; esac
 scratch=$(mktemp -d "$temporary/herdr-t3-demo-check.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 

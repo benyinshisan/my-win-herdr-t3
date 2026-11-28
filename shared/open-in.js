@@ -83,6 +83,7 @@ export function isFileManager(name) {
   return name === "Finder" || name === "Explorer" || name === "File Manager";
 }
 
+/** @param {string} [platform] */
 export function supportsOpenIn(platform = window()?.platform) {
   return platform === "macos" || platform === "windows" || platform === "linux";
 }

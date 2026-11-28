@@ -10,9 +10,10 @@
 # Review shuts down through its authenticated daemon command in the demo HOME. The PID file alone grants no authority to signal.
 set -eu
 src=$(cd "$(dirname "$0")/../.." && pwd)
-case $(uname -s) in Darwin) temporary=/private/tmp ;; *) temporary=/tmp ;; esac
+case $(uname -s) in Darwin) temporary=/private/tmp ;; *) temporary=${TMPDIR:-/tmp} ;; esac
+temporary=$(cd "$temporary" && pwd -P | tr '\\' '/')
 D=${DEMO:-$temporary/herdr-t3-demo} H=$D/home A=$D/app
-case $D in *..*) echo "DEMO can't climb out with .." >&2; exit 1;; "$temporary"/?*) ;; *) echo "DEMO must be under $temporary (it is deleted by down, and pi shortens paths only under its realpath)" >&2; exit 1;; esac
+case $(printf '%s' "$D" | tr '\\' '/') in *..*) echo "DEMO can't climb out with .." >&2; exit 1;; "$temporary"/?*) ;; *) echo "DEMO must be under $temporary (it is deleted by down, and pi shortens paths only under its realpath)" >&2; exit 1;; esac
 # down deletes only a folder up made.
 mark=$D/.herdr-t3-demo
 
@@ -114,7 +115,7 @@ layout() {
 
 install_app() {
   gen="--exclude gpui-kit.d.ts --exclude jsconfig.json"
-  for d in "$src"/mods/t3-*/ "$src"/extras/mods/*/ "$src"/scripts/demo/mods/*/; do rsync -a $gen "$d" "$A/mods/$(basename "$d")/"; done
+  for d in "$src"/mods/t3-*/ "$src"/extras/mods/*/ "$src"/scripts/demo/mods/*/; do command rsync -a $gen "$d" "$A/mods/$(basename "$d")/"; done
   cp "$src/shared/store.js" "$A/mods/demo-stage/"
   layout
   cp "$src/layouts/herdr-t3.svg" "$A/layouts/"; cp "$src"/extras/themes/*.json "$A/themes/"; cp "$src/keys.json" "$A/"

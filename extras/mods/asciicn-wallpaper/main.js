@@ -198,7 +198,7 @@ export default class Wallpaper extends View {
 
   // An image chosen or dropped, drawn in a mode.
   open(from, cx) {
-    let base = from.split("/").pop().replace(/\.[^.]*$/, "").replace(/[\x00-\x1f\x7f/\\]/g, "-");
+    let base = from.replace(/\\/g, "/").split("/").pop().replace(/\.[^.]*$/, "").replace(/[\x00-\x1f\x7f/\\]/g, "-");
     if (!base || base === "." || base === "..") base = "wallpaper";
     return this.startPreview(from, base, cx);
   }

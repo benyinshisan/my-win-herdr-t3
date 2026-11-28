@@ -296,7 +296,7 @@ function spaceSwitchEntries(spaceId, now) {
     for (const p of mine) {
       if (!p.terminal || byAgent.has(p.terminal)) continue;
       entries.push({
-        kind: "terminal", id: `space-term-${p.pane}`, pane: p.pane, address: p.terminal,
+        kind: "terminal", id: `space-term-${p.pane}`, pane: p.pane, address: p.terminal, listed: false,
         depth: 0, label: mine.length === 1 && c.named ? c.name : name(p), program: programOf(p),
         here: Boolean(f?.pane ? p.pane === f.pane : f?.terminal === p.terminal), firstInGroup: firstTerm,
       });

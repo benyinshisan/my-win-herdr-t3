@@ -41,7 +41,8 @@ reject_preflight() {
   fi
 }
 
-mkdir -p "$app/mods/t3-tabs" "$app/mods/mine" "$app/mods/pulls-review" "$app/layouts" "$app/themes"
+mkdir -p "$app/mods/t3-tabs" "$app/mods/mine" "$app/mods/pulls-review" "$app/mods/changes" "$app/layouts" "$app/themes"
+touch "$app/mods/changes/main.js"
 touch "$app/mods/t3-tabs/stale.js" "$app/mods/t3-tabs/check-old.cjs" "$app/mods/t3-tabs/jsconfig.json" "$app/mods/mine/main.js" "$app/themes/t3-code-dark.json"
 echo '{"open":"herdr"}' > "$app/mods/pulls-review/config.json"
 echo '{"global":{"a":"b"},"layout:herdr-t3":{"cmd-p":"old","cmd-x":"mine"}}' > "$app/keys.json"
@@ -78,24 +79,30 @@ done
 # The layout and keys can't be staged next to their files: stopped before any mod is copied, nothing left behind.
 mkdir "$tmp/no-stage-bin" "$tmp/no-stage"
 cp -R "$app/." "$tmp/no-stage"
-real_mktemp=$(command -v mktemp)
+real_mktemp=$(type -P mktemp 2>/dev/null || command -v mktemp)
+case $real_mktemp in /*) ;; *) real_mktemp=/usr/bin/mktemp ;; esac
 cat > "$tmp/no-stage-bin/mktemp" <<EOF
 #!/bin/sh
 case "\$*" in (*.herdr-t3-keys.*) echo "mktemp: cannot stage \$*" >&2; exit 1 ;; esac
 exec "$real_mktemp" "\$@"
 EOF
+# A drive letter's colon would split PATH; Git Bash's form has none.
+tmp_unix=$(cygpath -u "$tmp" 2>/dev/null || printf '%s' "$tmp")
 cat > "$tmp/no-stage-bin/update" <<EOF
 #!/bin/sh
-PATH="$tmp/no-stage-bin:\$PATH" exec "$src/scripts/update.sh"
+PATH="$tmp_unix/no-stage-bin:\$PATH" exec "$src/scripts/update.sh"
 EOF
 chmod +x "$tmp/no-stage-bin/mktemp" "$tmp/no-stage-bin/update"
 reject_preflight "$tmp/no-stage" 'cannot stage' 'an unstageable keys.json' "$tmp/no-stage-bin/update"
 
 out=$(update)
-if [ "$(mode "$layout")" != 644 ] || [ "$(mode "$app/keys.json")" != 640 ]; then
-  echo 'FAIL check-update: update changed layout or keys permissions'
-  fail=1
-fi
+case $(uname -s) in
+  Windows_NT|MINGW*|MSYS*|CYGWIN*) ;; # Windows keeps its own permission model.
+  *) if [ "$(mode "$layout")" != 644 ] || [ "$(mode "$app/keys.json")" != 640 ]; then
+       echo 'FAIL check-update: update changed layout or keys permissions'
+       fail=1
+     fi ;;
+esac
 ok test ! -e "$app/mods/t3-tabs/stale.js"
 ok test -f "$app/mods/t3-home/main.js"
 # The checks stay in the repo, and an older update's copies go; gpui-shell's jsconfig.json stays.
@@ -123,7 +130,7 @@ case "$out" in *"kept, not in the repo: cmd-x = mine"*) ;; *) echo "FAIL check-u
 # The Review extra's review is the space panel's page, after Files; no id twice.
 pages='[.. | objects | select(.id? == "panel-body") | .children[].id] | join(",")'
 unique='[.. | objects | .id? | strings] | length == (unique | length)'
-is "$pages" "$layout" files,panel-empty,review
+is "$pages" "$layout" files,changes,panel-empty,review
 is "$unique" "$layout" true
 
 # rsync --delete would remove the installed entry, so the copied source must have one too.
@@ -151,14 +158,14 @@ update >/dev/null
 is "$review_blocks" "$layout" "$(printf '%s\n' "$legacy" | jq -cS '[.]')"
 is '(.. | objects | select(.content?.mod? == "t3-theme-export"))' "$layout" "$(printf '%s\n' "$export_block" | jq -cS .)"
 is '(.. | objects | select(.id? == "panel-body") | .active)' "$layout" review
-is "$pages" "$layout" files,panel-empty,review
+is "$pages" "$layout" files,changes,panel-empty,review
 is "$unique" "$layout" true
 
 # Uninstall the extras while the layout still names them, including the Review bar in the tab row.
 rm -rf "$app/mods/pulls-review" "$app/mods/review" "$app/mods/t3-theme-export"
 update >/dev/null
 is '[.. | objects | .mod? | strings | select(. == "pulls-review" or . == "review" or . == "t3-theme-export")]' "$layout" '[]'
-is "$pages" "$layout" files,panel-empty
+is "$pages" "$layout" files,changes,panel-empty
 is '(.. | objects | select(.id? == "panel-body") | .active)' "$layout" panel-empty
 ok test ! -e "$app/mods/pulls-review"
 ok test ! -e "$app/mods/review"

@@ -672,10 +672,9 @@ const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg}: ${a} vs $
     assert.equal(io, 0, "asking does nothing to the files");
     assert.match(r.overlays.at(-1).props.title, /Coast/);
     await h.cancelPreview(cx);
-    hooks.beforeExec = async (cmd, args) => { if (cmd === "sh" && args[1].startsWith("rm -f")) await fs.chmod(dir, 0o500); };
+    hooks.afterExec = (cmd, args, result) => { if (cmd === "sh" && args[1].startsWith("rm -f")) result.code = 1; };
     assert.equal(await h.lib.remove(coast, h.all(), cx), false);
-    await fs.chmod(dir, 0o700);
-    hooks.beforeExec = null;
+    hooks.afterExec = null;
     assert.equal(state[KEY], "file:Coast", "a failed deletion keeps the selection");
     assert.ok(h.lib.imported.includes(coast));
     assert.ok(await h.lib.remove(coast, h.all(), cx));

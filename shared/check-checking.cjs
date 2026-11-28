@@ -20,7 +20,9 @@ async function check(checking) {
     hc: async (...args) => { effects.push(["hc", ...args]); return { code: 0, stdout: '{"machines":[]}' }; },
     readTextFile: async () => '{"titlebar":"none","traffic_lights":[16,12]}',
     writeTextFile: async (...args) => effects.push(["write", ...args]), notify() {},
-    fs: { rm: async (...args) => effects.push(["rm", ...args]) },
+    fs: { rm: async (...args) => effects.push(["rm", ...args]),
+      readdir: async (...args) => { effects.push(["readdir", ...args]); return []; },
+      rmdir: async (...args) => effects.push(["rmdir", ...args]), unlink: async (...args) => effects.push(["unlink", ...args]) },
     reviewRepo: async () => { effects.push(["review"]); return {}; },
     setShared() {},
     workFolder: () => "/repo", spaces: () => [{ id: "s", active: true }],
@@ -85,7 +87,7 @@ async function check(checking) {
   await new Promise(r => setImmediate(r));
   if (checking) assert.deepEqual(effects, [], "checking must not execute commands or write files");
   else {
-    assert.ok(effects.some(([kind, target]) => kind === "rm" && target === "/app/cache/t3-files"));
+    assert.ok(effects.some(([kind, target]) => (kind === "rm" || kind === "rmdir") && target === "/app/cache/t3-files"));
     assert.ok(effects.some(([kind, cmd, args]) => kind === "exec" && cmd === "rm" && args.includes("/app/asciicn-wallpaper/.preview")));
     assert.ok(effects.some(([kind, file]) => kind === "write" && file === "/home/.cache/herdr-app-theme.json"));
     assert.ok(effects.some(([kind]) => kind === "hc"));

@@ -9,7 +9,7 @@ keys="$app/keys.json"
 
 # The checks run from the repo: they aren't sent, and -s lets --delete take an older update's copies.
 copy_mod() {
-  rsync -a --delete --exclude gpui-kit.d.ts --exclude jsconfig.json '--filter=-s_check*.cjs' "$@"
+  command rsync -a --delete --exclude gpui-kit.d.ts --exclude jsconfig.json '--filter=-s_check*.cjs' "$@"
 }
 
 for tool in jq rsync; do command -v "$tool" >/dev/null || { echo "update needs $tool" >&2; exit 1; }; done
@@ -33,13 +33,13 @@ cleanup() {
   [ -z "$layout_tmp" ] || rm -f "$layout_tmp"
   [ -z "$keys_tmp" ] || rm -f "$keys_tmp"
   [ -z "$staging" ] || rm -rf "$staging"
-  rmdir "$lock"
+  rm -rf "$lock"
 }
 trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-staging=$(mktemp -d "${TMPDIR:-/tmp}/herdr-t3-update.XXXXXX")
+staging=$(env mktemp -d "${TMPDIR:-/tmp}/herdr-t3-update.XXXXXX")
 printf '%s\n' '{}' > "$staging/empty.json"
 
 require_object() {
@@ -162,8 +162,8 @@ fi
 mkdir -p "$app/mods" "$app/layouts"
 # Stage on the destination filesystems before copying any mod, so a failure here leaves the install as it was.
 # Check both originals before publishing either replacement.
-layout_tmp=$(mktemp "$app/layouts/.herdr-t3-update.XXXXXX")
-keys_tmp=$(mktemp "$app/.herdr-t3-keys.XXXXXX")
+layout_tmp=$(env mktemp "$app/layouts/.herdr-t3-update.XXXXXX")
+keys_tmp=$(env mktemp "$app/.herdr-t3-keys.XXXXXX")
 prepare_replacement "$staging/layout.new" "$staging/layout.old" "$layout_tmp"
 prepare_replacement "$staging/keys.new" "$staging/keys.old" "$keys_tmp"
 # One mod at a time: other t3-* folders in the app (yours, a test's) are left alone.

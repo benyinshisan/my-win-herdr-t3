@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const src = ["color.js", "file-tree.js", "file-listing.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
-  .replace(/^import [^;]*;\r?\n/gm, "").replace(/^export (function|const) /gm, "$1 ")
+  .replace(/^import [^;]*;\r?\n/gm, "").replace(/^export (?!default )/gm, "")
   + "\nglobalThis.tree = { treeRows, pathEntries, rowAt, treeKey, naturalCompare, sortEntries, parseListing, join };";
 // The row as drawn: each element a tag and what it holds, in order.
 const el = (tag) => { const node = { tag, kids: [], calls: {} }; const p = new Proxy(node, { get: (t, k) => k in t ? t[k] : k === "child" ? (c) => (t.kids.push(c), p)

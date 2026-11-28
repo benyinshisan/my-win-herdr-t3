@@ -1,4 +1,4 @@
-﻿import { exec, appHome, window, checking, run } from "herdr";
+import { exec, appHome, window, checking, run } from "herdr";
 import { focusAgent } from "./zoom.js";
 
 export function enqueueWinNotify(item) {

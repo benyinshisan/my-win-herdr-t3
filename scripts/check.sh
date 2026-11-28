@@ -9,6 +9,18 @@ src=$(cd "$(dirname "$0")/.." && pwd)
 app=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 cd "$src"
 fail=0
+# Git Bash's /tmp is a symlink Windows tools can't write through; the real Windows temp is.
+case ${TEMP:-} in [A-Za-z]:*) TMPDIR=$TEMP; export TMPDIR ;; esac
+# Bun isn't installed with Node on Windows; one tsc in a cache runs the same, where npx per mod is minutes.
+if command -v bunx >/dev/null 2>&1; then run_tsc() { bunx -p typescript tsc "$@"; }
+elif command -v npm >/dev/null 2>&1; then
+  tsc_root="$HOME/.cache/herdr-t3-tsc"
+  if [ ! -f "$tsc_root/node_modules/typescript/bin/tsc" ]; then
+    npm install --silent --no-audit --no-fund --prefix "$tsc_root" typescript@5.6.3 >/dev/null 2>&1 || true
+  fi
+  [ -f "$tsc_root/node_modules/typescript/bin/tsc" ] || { echo "FAIL npm could not install typescript" >&2; exit 1; }
+  run_tsc() { node "$tsc_root/node_modules/typescript/bin/tsc" "$@"; }
+else echo "FAIL neither bunx nor npm is installed to run tsc" >&2; exit 1; fi
 
 # Gallery skips recipes over 64 KB; leave room in both translations.
 for recipe in RECIPE.md RECIPE.zh-CN.md; do
@@ -37,7 +49,7 @@ ts="--noUnusedLocals --noEmit --allowJs --checkJs --target ES2022 --module ES202
 for d in mods/t3-*/ extras/mods/*/; do
   out=$(herdr-app check "$d" 2>&1) || { echo "FAIL herdr-app check $d"; echo "$out" | tail -20; fail=1; }
   # gpui-kit.d.ts is the API `herdr-app check` just wrote.
-  out=$(bunx -p typescript tsc $ts "$d"*.js "$d"gpui-kit.d.ts types/*.d.ts 2>&1) || { echo "FAIL tsc $d"; echo "$out" | tail -20; fail=1; }
+  out=$(run_tsc $ts "$d"*.js "$d"gpui-kit.d.ts types/*.d.ts 2>&1) || { echo "FAIL tsc $d"; echo "$out" | tail -20; fail=1; }
 done
 
 # A wrong icon path draws nothing and raises nothing. Paths built at runtime aren't caught here.
@@ -47,7 +59,7 @@ done
 
 # UI icons are Lucide's 24 grid at one 1.75 stroke (docs/internals/t3-tokens.md「规则」P4): a currentColor stroke at any other
 # width, or at Lucide's default 2 by leaving it out, fails. Pierre's vendored set and the Windows caption glyphs (1px) are drawn so.
-for f in $(grep -rl --include='*.svg' 'stroke="currentColor"' shared/icons mods extras/mods | grep -vE '/icons/(pierre|cat)/|/win-[a-z]+\.svg$'); do
+for f in $(grep -rl --include='*.svg' 'stroke="currentColor"' shared/icons mods extras/mods | tr '\\' '/' | grep -vE '/icons/(pierre|cat)/|/win-[a-z]+\.svg$'); do
   [ "$(grep -o 'stroke-width="[^"]*"' "$f" | sort -u)" = 'stroke-width="1.75"' ] || { echo "FAIL $f: a UI icon's stroke is 1.75"; fail=1; }
 done
 # The same for what a mod borrows from Herdr's shipped workspace-chrome: read where Herdr ships it. A borrowed path built at
@@ -69,7 +81,7 @@ grep -rnE --include='*.js' --exclude=gpui-kit.d.ts --exclude=color.js \
 # accent is the focus ring's and emphasis's color, never a button's fill (docs/internals/t3-tokens.md「按钮」): its foreground
 # only goes on the few non-buttons filled with it, listed here.
 for f in $(grep -rlE --include='*.js' --exclude=gpui-kit.d.ts 'accent_foreground' shared mods extras/mods); do
-  case $f in extras/mods/review/controls.js) ;; *) echo "FAIL $f uses accent_foreground: a button takes shared/button.js's colors"; fail=1 ;; esac
+  case $(printf '%s' "$f" | tr '\\' '/') in extras/mods/review/controls.js) ;; *) echo "FAIL $f uses accent_foreground: a button takes shared/button.js's colors"; fail=1 ;; esac
 done
 
 # Herdr closes an open dialog or popup on a key bound to tab.close or pane.close; ours are bound to t3-tabs, so each mod that
@@ -88,7 +100,11 @@ for f in $(find shared mods extras/mods -name 'check*.cjs'); do
   out=$(cd "$app" && node -r "$src/scripts/render-guard.cjs" "$src/$f" 2>&1) || { echo "FAIL $f"; echo "$out" | tail -20; fail=1; }
 done
 
-scripts/check-update.sh || fail=1
+# update.sh is the macOS/Linux installer; its fixture overrides mktemp through PATH and checks POSIX modes.
+case $(uname -s) in
+  Windows_NT) echo "skip: check-update (POSIX mktemp fixture; Windows installs with scripts/sync-win.ps1)" ;;
+  *) scripts/check-update.sh || fail=1 ;;
+esac
 scripts/check-demo.sh || fail=1
 
 [ "$fail" = 0 ] && echo "all checks passed"

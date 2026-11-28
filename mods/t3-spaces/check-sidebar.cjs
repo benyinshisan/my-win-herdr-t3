@@ -416,6 +416,8 @@ for (const width of [208, 256]) {
   fire(find(ag.render(cx), "ag-t0"), "on_hover", true, cx);
   fire(find(ag.render(cx), "pin-t0"), "on_click", {}, { ...cx, stop_propagation() { stopped = true; } });
   assert.ok(stopped, "pin button stops propagation to the row");
+  assert.deepEqual(f.calls.pop(), ["t3-tabs.pin:t0", {}], "Pin uses the shared Undo owner");
+  f.load("t3-tabs").pinAgent("t0", cx);
   assert.ok(f.state["t3.pins"].includes("t0"));
   fire(find(ag.render(cx), "ag-t0"), "on_hover", true, cx);
   assert.equal(find(ag.render(cx), "pin-t0").items[0].source, "mods/t3-agents/icons/pin-off.svg", "pinned rows offer unpin");
@@ -430,6 +432,8 @@ for (const width of [208, 256]) {
   fire(find(ag.render(cx), "ag-t0"), "on_hover", false, cx);
   assert.equal(find(ag.render(cx), "pin-t0").handlers.on_click, undefined);
   fire(find(ag.render(cx), "pin-vps/t2"), "on_click", {}, cx);
+  assert.deepEqual(f.calls.pop(), ["t3-tabs.pin:vps/t2", {}], "Pin names the selected remote button");
+  f.load("t3-tabs").pinAgent("vps/t2", cx);
   assert.deepEqual([...f.state["t3.pins"]], ["vps/t2"], "pin acts on the selected remote button");
   const header = f.load("t3-chrome").render(cx);
   // The toggle first, where it stays with the sidebar hidden, then Herdr's tile and name (brand.js), as T3's SidebarBrand; only
@@ -618,7 +622,9 @@ for (const width of [208, 256]) {
   const pin = () => {
     fire(find(ag.render(run), "ag-t0"), "on_hover", true, run);
     fire(find(ag.render(run), "pin-t0"), "on_click", {}, run);
-    if (f.calls.at(-1)?.[0] === "t3-tabs.unpin:t0") { f.calls.pop(); tabs.unpin("t0", run); }
+    const command = f.calls.at(-1)?.[0];
+    if (command === "t3-tabs.unpin:t0") { f.calls.pop(); tabs.unpin("t0", run); }
+    else if (command === "t3-tabs.pin:t0") { f.calls.pop(); tabs.pinAgent("t0", run); }
   };
   pin();
   assert.deepEqual(f.labelled.splice(0), [["label", "t0", "snoozed="]]);

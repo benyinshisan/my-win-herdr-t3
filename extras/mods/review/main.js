@@ -347,6 +347,7 @@ export default class ReviewPanel extends View {
     if (id !== this.itemsId) {
       // Kept only once all of it is built: a throw part way would leave the list and its lookups out of step, never rebuilt.
       // A width's change counts each row's lines again (rows.js lineCount) and cuts only those drawn (diff.js).
+      /** @type {any[]} */
       const list = group ? buildItems(this.review, group, { collapsed: this.collapsed, full: this.full, split, width: this.view, wrap, parts: this.parts }) : [];
       // In one pass: the heights v_virtual_list takes (the trailing blank's last), the height from the last header on, and
       // how wide the code runs, from each open file's widths, measured once per build of its items. Wrapped, nothing runs past.

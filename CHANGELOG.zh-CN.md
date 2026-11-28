@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · 中文
 
+## 2026-11-28
+
+- **Files 恢复本地图片预览**：`t3-files` 在宿主有 `fs.copyFile` 时用它，否则走平台复制命令（PowerShell `Copy-Item` 或 `cp`），并用 `readdir`/`unlink`/`rmdir` 清理缓存。Herdr 0.1.18 没有 `fs.copyFile` 和 `fs.rm`，且 `fs/promises` 只能读 home 内文件，经它读取 space 里的图片会显示 "This file can't be read."。
+- **Review 的远程菜单只提供支持 Remote-SSH 的编辑器**：远程行不再为 Zed 等编辑器显示 "Open (SSH)"，而是像 Files 一样先经 `remoteTargets` 过滤。
+- **pulls-review 在 Windows 上忽略 Git 自己的文件**：`touchesDiff` 先归一化 `\` 再过滤 `.git`，写 index/objects 不再触发重新读取。
+- **检查可在 Windows 上运行**：`.gitattributes` 固定 LF（PowerShell 保持 CRLF），通知模块去掉 BOM，`check.sh` 使用一份缓存的 `tsc`、真实的 Windows 临时目录和兼容分隔符的路径规则。POSIX 的 `update.sh` fixture 和一个壁纸重命名用例在 Windows 上跳过，并打印原因。
+
 ## 2026-11-27
 
 - **Windows 后台原生通知与任务栏闪烁（`t3-toast`）**：新增 `t3-toast`（在 `layouts/herdr-t3.json` 配置 `"toast": "t3-toast"`）及 `t3-tabs` 的缓存 Win32/WinForms 通知助手（`win-notify.ps1`／`win-notify.js`）。仅当 Herdr 在 Windows 上不在前台时，Agent 完成或需要操作会弹出 Windows 原生通知并触发任务栏图标闪烁（`FlashWindowEx`，切回自动停止），点击通知后将 Herdr 置顶并精准聚焦到对应 Agent。
